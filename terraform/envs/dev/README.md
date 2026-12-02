@@ -22,7 +22,7 @@ test는 mock provider를 사용하며 AWS API를 호출하지 않는다. 일부 
 
 1. 전용 실습 AWS 계정/프로필, 배포 권한 및 assume 가능한 운영자 Role을 확인한다.
 2. `terraform.tfvars.example`을 복사하고 /32 공인 IP와 Role ARN을 채운다.
-3. 서울 EKS 1.35/add-on 호환 버전, MariaDB 10.11.x patch와 데이터 서비스 타입/버전을 조회해 고정한다. 데이터 인증값 3개는 각기 다른 난수 영문/숫자 32~64자로 보호된 입력을 사용한다.
+3. 서울 EKS 1.35, MariaDB 10.11.x patch와 데이터 서비스 타입/버전을 조회해 고정한다. RDS 관리자 암호는 난수 영문/숫자 32~41자, Redis/MQ는 서로 다른 32~64자로 보호된 입력을 사용한다.
 4. 별도 S3 bootstrap을 검토·생성하고 `backend.hcl.example`의 실제 bucket을 채운다.
 5. `terraform init -reconfigure -backend-config=backend.hcl`로 원격 state를 연결한다.
 6. `terraform plan -input=false -out=foundation.tfplan` 결과, 비용/종료 시각과 생성 범위를 확인한 후 적용한다.
@@ -40,7 +40,7 @@ aws elasticache describe-cache-engine-versions --region ap-northeast-2 --engine 
 aws mq describe-broker-instance-options --region ap-northeast-2 --engine-type RabbitMQ --host-instance-type mq.m7g.medium
 ```
 
-예시의 IP/계정은 문서용이며 add-on 값은 의도적인 미완성 표시다. 복사만으로 배포가 준비되지 않는다.
+예시의 IP/계정은 문서용이다. 기본 eks_addon_versions={}는 self-managed 구성을 유지한다. 관리형 전환을 선택할 때만 위 조회로 세 호환 버전을 모두 지정한다. 기존 관리형 자원이 있다면 빈 맵 변경 전 삭제 계획을 별도 검토한다. 복사만으로 배포가 준비되지 않는다.
 state/plan/tfvars에는 계정 정보와 민감 값이 포함될 수 있으므로 Git에 올리지 않는다.
 
 기존에 적용한 state에 이 코드를 바로 연결하지 않는다. 데이터 모듈 호출 제거와 NAT 주소 변경이 있으므로 기존 자원이 있다면 삭제/교체 계획을 먼저 검토해야 한다.

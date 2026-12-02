@@ -15,10 +15,13 @@ export function reviewEksServicePlan(plan, version, stage = 'full') {
   const clusters = selected.filter(r => r.type === 'aws_eks_cluster');
   const nodes = selected.filter(r => r.type === 'aws_eks_node_group');
   const addons = selected.filter(r => r.type === 'aws_eks_addon');
+  // 공개 옵션 추측 대신 plan에 명시된 빈 맵으로만 self-managed 선택을 인정한다.
+  const configuredAddons=plan.variables?.eks_addon_versions?.value;
+  const selfManaged=configuredAddons!==null&&typeof configuredAddons==='object'&&!Array.isArray(configuredAddons)&&Object.keys(configuredAddons).length===0;
   const checks = [];
   const check = (name, ok) => checks.push({name, passed: Boolean(ok)});
   const c = clusters[0]?.change?.after || {};
-  check('expected-resource-counts', clusters.length === 1 && nodes.length === (stage === 'full' ? 1 : 0) && addons.length === (stage === 'full' ? 3 : 0));
+  check('expected-resource-counts', clusters.length === 1 && nodes.length === (stage === 'full' ? 1 : 0) && addons.length === (stage === 'full' && !selfManaged ? 3 : 0));
   check('no-extra-eks-resource-types', resources.every(r => ['aws_eks_cluster', 'aws_eks_node_group', 'aws_eks_addon', 'aws_eks_access_entry', 'aws_eks_access_policy_association'].includes(r.type)));
   check('no-delete-or-replacement', selected.every(r => r.change?.actions?.length === 1 && ['create', 'update', 'no-op'].includes(r.change.actions[0])));
   check('known-project-tags', selected.every(r => Object.entries(eksTags).every(([key, value]) => r.change?.after?.tags_all?.[key] === value)));
@@ -34,7 +37,7 @@ export function reviewEksServicePlan(plan, version, stage = 'full') {
     const n = nodes[0]?.change?.after || {};
     check('default-nodegroup-name-and-version', n.cluster_name === 'orderpage-dev' && n.node_group_name === 'orderpage-dev-default' && n.version === version);
     check('fixed-two-on-demand-m6i-large-nodes', n.capacity_type === 'ON_DEMAND' && JSON.stringify(n.instance_types) === '["m6i.large"]' && n.scaling_config?.length === 1 && ['min_size', 'max_size', 'desired_size'].every(key => n.scaling_config[0][key] === 2));
-    check('three-basic-addons-only', JSON.stringify(addons.map(r => r.change?.after?.addon_name).sort()) === JSON.stringify(eksAddons));
+    check('three-basic-addons-only', selfManaged ? addons.length===0 : JSON.stringify(addons.map(r => r.change?.after?.addon_name).sort()) === JSON.stringify(eksAddons));
     check('explicit-addon-versions', addons.every(r => /^v[0-9]+\.[0-9]+\.[0-9]+-eksbuild\.[0-9]+(?![\s\S])/.test(r.change?.after?.addon_version || '')));
     check('addons-in-project-without-extra-roles', addons.every(r => r.change?.after?.cluster_name === 'orderpage-dev' && !r.change.after.service_account_role_arn && Array.isArray(r.change.after.pod_identity_association) && r.change.after.pod_identity_association.length === 0 && !r.change.after_unknown?.service_account_role_arn && r.change.after_unknown?.pod_identity_association !== true && !r.change.after_unknown?.pod_identity_association?.some?.(Boolean)));
   }

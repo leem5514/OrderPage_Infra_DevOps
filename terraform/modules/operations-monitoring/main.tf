@@ -2,6 +2,15 @@ data "aws_caller_identity" "current" {}
 data "aws_region" "current" {}
 data "aws_partition" "current" {}
 locals {
+  # SNS topic 정책은 IAM 정책과 달리 지원하는 Action 범위가 제한된다.
+  # SNS:*는 실제 SetTopicAttributes에서 거부되므로 공식 topic 정책 목록을 명시한다.
+  # https://docs.aws.amazon.com/sns/latest/dg/sns-access-policy-language-api-permissions-reference.html
+  sns_topic_policy_actions = [
+    "sns:AddPermission", "sns:DeleteTopic", "sns:GetDataProtectionPolicy",
+    "sns:GetTopicAttributes", "sns:ListSubscriptionsByTopic", "sns:ListTagsForResource",
+    "sns:Publish", "sns:PutDataProtectionPolicy", "sns:RemovePermission",
+    "sns:SetTopicAttributes", "sns:Subscribe"
+  ]
   account = data.aws_caller_identity.current.account_id
   region  = data.aws_region.current.name
   arn     = "arn:${data.aws_partition.current.partition}"
@@ -36,12 +45,12 @@ resource "aws_sns_topic_policy" "operations" {
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = concat([
-      { Sid = "AccountOwner", Effect = "Allow", Principal = { AWS = "${local.arn}:iam::${local.account}:root" }, Action = "SNS:*", Resource = aws_sns_topic.operations.arn },
-      { Sid = "CloudWatchPublish", Effect = "Allow", Principal = { Service = "cloudwatch.amazonaws.com" }, Action = "SNS:Publish", Resource = aws_sns_topic.operations.arn,
+      { Sid = "AccountOwner", Effect = "Allow", Principal = { AWS = "${local.arn}:iam::${local.account}:root" }, Action = local.sns_topic_policy_actions, Resource = aws_sns_topic.operations.arn },
+      { Sid = "CloudWatchPublish", Effect = "Allow", Principal = { Service = "cloudwatch.amazonaws.com" }, Action = "sns:Publish", Resource = aws_sns_topic.operations.arn,
       Condition = { StringEquals = { "aws:SourceAccount" = local.account }, ArnLike = { "aws:SourceArn" = "${local.arn}:cloudwatch:${local.region}:${local.account}:alarm:${var.name}-*" } } },
-      { Sid = "RequireTLS", Effect = "Deny", Principal = "*", Action = "SNS:*", Resource = aws_sns_topic.operations.arn, Condition = { Bool = { "aws:SecureTransport" = "false" } } }
+      { Sid = "RequireTLS", Effect = "Deny", Principal = "*", Action = local.sns_topic_policy_actions, Resource = aws_sns_topic.operations.arn, Condition = { Bool = { "aws:SecureTransport" = "false" } } }
       ], var.monthly_budget_usd == null ? [] : [
-      { Sid = "BudgetPublish", Effect = "Allow", Principal = { Service = "budgets.amazonaws.com" }, Action = "SNS:Publish", Resource = aws_sns_topic.operations.arn,
+      { Sid = "BudgetPublish", Effect = "Allow", Principal = { Service = "budgets.amazonaws.com" }, Action = "sns:Publish", Resource = aws_sns_topic.operations.arn,
       Condition = { StringEquals = { "aws:SourceAccount" = local.account }, ArnEquals = { "aws:SourceArn" = "${local.arn}:budgets::${local.account}:budget/${var.name}-account-monthly" } } }
     ])
   })

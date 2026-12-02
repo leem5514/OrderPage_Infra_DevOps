@@ -28,7 +28,8 @@ export function deploymentConfig(outputs, settings) {
   assert(endpoints.db_port === 3306 && endpoints.redis_port === 6379 && endpoints.rabbitmq_port === 5671, '데이터 포트가 배포 계약과 다릅니다.');
   matches(endpoints.db_host, /^[a-z0-9.-]+\.ap-northeast-2\.rds\.amazonaws\.com$/, 'RDS host');
   matches(endpoints.redis_host, /^[a-z0-9.-]+\.apn2\.cache\.amazonaws\.com$/, 'Redis host');
-  matches(endpoints.rabbitmq_host, /^[a-z0-9.-]+\.mq\.ap-northeast-2\.amazonaws\.com$/, 'MQ host');
+  // Amazon MQ는 기존 IPv4 도메인과 신규 dual-stack 도메인을 제공한다. 서울 리전만 허용한다.
+  matches(endpoints.rabbitmq_host, /^[a-z0-9-]+\.mq\.ap-northeast-2\.(?:amazonaws\.com|on\.aws)$/, 'MQ host');
   return {
     accountId: account, region: 'ap-northeast-2',
     clusterName: matches(value('eks_cluster_name'), /^[A-Za-z0-9][A-Za-z0-9_-]+$/, 'EKS cluster'),

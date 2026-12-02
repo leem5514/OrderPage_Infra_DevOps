@@ -6,6 +6,10 @@ mock_provider "aws" {
   mock_resource "aws_sns_topic" { defaults = { arn = "arn:aws:sns:ap-northeast-2:123456789012:orderpage-test-operations" } }
 }
 variables {
+  # 실제 개인 tfvars의 Budget/연결 설정이 모의 검사의 초기 조건을 바꾸지 않게 한다.
+  monthly_budget_usd = null
+  jenkins            = null
+  alb                = null
   name               = "orderpage-test"
   notification_email = "alerts@unit.invalid"
   rds_identifier     = "orderpage-test-mariadb"
@@ -54,6 +58,29 @@ run "sns_policy_scopes_services_and_budget_is_opt_in" {
   command = apply
   module { source = "../../modules/operations-monitoring" }
   variables { monthly_budget_usd = 75 }
+  assert {
+    condition = alltrue(flatten([
+      for statement in jsondecode(aws_sns_topic_policy.operations.policy).Statement : [
+        for action in flatten([statement.Action]) : contains([
+          "sns:AddPermission", "sns:DeleteTopic", "sns:GetDataProtectionPolicy",
+          "sns:GetTopicAttributes", "sns:ListSubscriptionsByTopic", "sns:ListTagsForResource",
+          "sns:Publish", "sns:PutDataProtectionPolicy", "sns:RemovePermission",
+          "sns:SetTopicAttributes", "sns:Subscribe"
+        ], action)
+      ]
+    ]))
+    error_message = "SNS topic 정책에는 지원 Action만 사용해야 합니다. IAM의 SNS:*를 그대로 쓰면 실제 API가 거부합니다."
+  }
+  assert {
+    condition = (
+      jsondecode(aws_sns_topic_policy.operations.policy).Statement[2].Effect == "Deny" &&
+      jsondecode(aws_sns_topic_policy.operations.policy).Statement[2].Principal == "*" &&
+      jsondecode(aws_sns_topic_policy.operations.policy).Statement[2].Condition.Bool["aws:SecureTransport"] == "false" &&
+      toset(jsondecode(aws_sns_topic_policy.operations.policy).Statement[2].Action) == toset(jsondecode(aws_sns_topic_policy.operations.policy).Statement[0].Action) &&
+      length(jsondecode(aws_sns_topic_policy.operations.policy).Statement[2].Action) == 11
+    )
+    error_message = "지원 Action 열거로 수정해도 전체 topic 작업의 HTTP 명시적 거부를 유지해야 합니다."
+  }
   assert {
     condition = (
       jsondecode(aws_sns_topic_policy.operations.policy).Statement[1].Condition.StringEquals["aws:SourceAccount"] == "123456789012" &&

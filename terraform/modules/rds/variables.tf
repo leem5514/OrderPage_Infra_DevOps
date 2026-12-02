@@ -37,7 +37,8 @@ variable "master_password" {
   sensitive   = true
   nullable    = false
   validation {
-    condition     = can(regex("^[A-Za-z0-9]{32,64}$", var.master_password)) && try(length(distinct(split("", var.master_password))) >= 4, false)
-    error_message = "실습 인증값은 서로 다른 문자 4개 이상을 포함한 영문/숫자 32~64자로 외부에서 주입해야 합니다."
+    # MariaDB CreateDBInstance의 비밀번호 상한은 41자다.
+    condition     = can(regex("^[A-Za-z0-9]{32,41}$", var.master_password)) && try(length(distinct(split("", var.master_password))) >= 4, false)
+    error_message = "MariaDB 인증값은 서로 다른 문자 4개 이상을 포함한 영문/숫자 32~41자로 외부에서 주입해야 합니다."
   }
 }

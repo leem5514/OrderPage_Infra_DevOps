@@ -33,6 +33,25 @@ run "private_network_and_single_nat" {
   }
 }
 
+run "eks_self_managed_defaults" {
+  command = plan
+  module { source = "../../modules/eks" }
+  variables {
+    cluster_permissions_boundary_arn = "arn:aws:iam::123456789012:policy/orderpage-dev-boundary-cluster"
+    node_permissions_boundary_arn    = "arn:aws:iam::123456789012:policy/orderpage-dev-boundary-node"
+    cluster_name                     = "test"
+    kubernetes_version               = "1.35"
+    cluster_subnet_ids               = ["subnet-00000000000000001", "subnet-00000000000000002"]
+    node_subnet_ids                  = ["subnet-00000000000000001", "subnet-00000000000000002"]
+    public_access_cidrs              = ["203.0.113.10/32"]
+    admin_principal_arn              = "arn:aws:iam::123456789012:role/Operator"
+  }
+  assert {
+    condition     = length(aws_eks_addon.this) == 0
+    error_message = "기본 구성 유지에서는 관리형 add-on 생성 요청이 없어야 합니다."
+  }
+}
+
 run "eks_security_and_cost_controls" {
   assert {
     condition     = aws_iam_role.cluster.permissions_boundary == var.cluster_permissions_boundary_arn && aws_iam_role.node.permissions_boundary == var.node_permissions_boundary_arn

@@ -61,13 +61,15 @@ Jenkins EC2와 30GiB EBS만 같은 시간 유지한다고 가정한 추정이다
 Git polling을 사용하는 동안은 EC2가 켜져 있어야 한다. 이미지 캐시/빌드 기록으로 30GiB가 차는지도 관측한다. 모든 Docker cache/volume을 일괄 prune하는 코드는 넣지 않았다.
 과거 t3.medium·임시 공개 IP 견적 대신 현재 사양과 전체 가동 시간을 반영한 [통합 비용 계획](../costs.md)을 사용한다. 계산기는 `scripts/estimate-lab-costs.mjs`다.
 
-## 4. EC2 최초 준비 절차 — 미실행
+## 4. EC2 최초 준비 절차
+
+2026-12-02 실제 설치: SSM Online, Jenkins 2.580.3 공식 SHA256 검증, localhost 바인딩·HTTP 200·systemd 자동 시작을 확인했다. 아래 wizard/agent/Job 설정은 아직 완료 전이다.
 
 1. 실제 AWS 계정·AMI·비용을 검토한 plan에서 enable_jenkins=true를 선택한다.
 2. 공식 AL2023 x86_64 AMI ID를 서울에서 조회해 jenkins_ami_id에 고정한다. Terraform도 Amazon 소유/name 필터를 검사한다. 가동 시점 최신 보안 패치와 해당 AZ의 m6i.large 제공 여부를 확인한다.
 3. EC2 user-data의 cloud-init 완료와 SSM Online을 확인한다. AMI의 패키지 저장소 snapshot에 도구가 있는지도 실제 확인한다.
 4. SSM으로 EC2에 접속하고 검토·병합된 Infra commit을 clone한다. sudo bash scripts/install-jenkins-host.sh 실행.
-5. Jenkins 2.580.2/Java 21로 Controller를 시작한다. 공식 WAR SHA256을 고정했다. 최신 보안 릴리스가 나왔으면 버전·checksum을 같이 검토한다.
+5. Jenkins 2.580.3/Java 21로 Controller를 시작한다. 공식 WAR SHA256을 고정했다. 최신 보안 릴리스가 나왔으면 버전·checksum을 같이 검토한다.
 6. PC의 AWS CLI + Session Manager plugin으로 터널을 연다. 운영자에게 해당 instance/SSM document의 StartSession 권한이 필요하다.
 
 ```powershell

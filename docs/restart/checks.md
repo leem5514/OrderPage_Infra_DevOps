@@ -1,10 +1,78 @@
 # 통합 점검표 — 완료 근거와 남은 확인
 
-> **문서 용도:** 앱·비밀정보·IAM·Terraform 점검을 한곳에서 읽습니다. 기준일: 2026-11-27, PR #32 병합까지의 결과입니다. 아래 숫자는 기록 당시 검사 결과이며 이번 문서 정리에서 앱 전체를 다시 검사했다는 뜻이 아닙니다. [문서 지도](README.md)
+> **문서 용도:** 앱·비밀정보·IAM·Terraform 점검을 한곳에서 읽습니다. 기준일: 2026-12-02, 11월 27일 준비 검사와 12월 2일 실제 적용 결과를 구분합니다. 아래 숫자는 기록 당시 검사 결과이며 이번 문서 정리에서 앱 전체를 다시 검사했다는 뜻이 아닙니다. [문서 지도](README.md)
+
+## 최신 확인 — 첫 CI 성공과 MQ 접속 정보 수정
+
+2026-12-02 Jenkins 관리자 설정과 전용 ec2-agent 연결 후 빌드 #3이 성공했다. Java 21 테스트, Docker 이미지 생성, ECR 업로드까지 완료했으며 GitOps PR 단계는 최초 이미지 준비 설정에 따라 건너뛰었다. 제공된 로그 기준 전체 약 5분 19초이며 최초 다운로드가 포함된 단일 측정이다. 중단된 이전 빌드는 성능 비교 표본에 포함하지 않는다.
+
+- EC2에서 ECR digest를 재조회해 빌드 결과와 일치함을 확인했다. Docker 인증 설정 1개를 검사했고 남은 auths 항목은 없었다. 키·암호를 출력하지 않았다.
+- Jenkins 터널은 실제 인스턴스·태그·포트포워딩 문서로 제한하고 본인 세션의 데이터 채널 권한을 보완했다. 실제 터널 HTTP 200 및 에이전트 Online을 확인했다.
+- MQ API의 첫 endpoint는 HTTPS :16001, 두 번째가 AMQPS :5671이었다. 배열 첫 항목을 선택하던 Terraform 오류를 프로토콜 선택으로 수정했다. 서울의 amazonaws.com/on.aws 호스트를 허용하고 다른 리전·외부 도메인·HTTPS 포트를 거부한다. 보안 그룹은 5671만 유지한다.
+- 관리형 데이터 Terraform mock 테스트 6개, 배포/Helm 렌더 테스트 8개, Jenkins 권한 테스트 15개 통과. 실제 plan은 72개 리소스 모두 no-op이며 data_endpoints 출력만 변경된다. 이 plan은 아직 적용하지 않았다.
+- 수정 plan의 예정 출력과 실제 ECR digest로 로컬 배포 파일 7개를 렌더링했다. 로컬 준비물은 Git 제외 경로에 보관하고 클러스터에는 적용하지 않았다.
+- 사용자가 Route 53 영역을 생성하고 가비아 NS 위임 및 ACM CNAME을 등록했다. 공개 CNAME 조회는 성공했고 마지막 ACM 조회는 PENDING_VALIDATION이다. Route 53 영역은 현재 Terraform 관리 대상이 아니다.
+
+다음은 인증서 ISSUED 확인, 수정 출력의 상태 반영, ALB Controller·앱 전용 계정/Secret·Argo CD 및 앱 배포다. Prometheus/Grafana·실제 알림 전달·무중단 검증은 아직 완료하지 않았다. 운영 정리 시한은 2026-12-04 13:46 KST를 유지한다.
+
+## 이전 확인 — 기본 EKS 구성 유지, CI/CD 준비
+
+12월 2일 복구 정책 연결을 AWS에서 확인하고 두 차례 복구 apply를 진행했다. **EKS node group ACTIVE, 워커 2대 Ready, Redis와 RDS available**까지 확인했다. CloudWatch 경보 7개와 대시보드도 생성됐다. 앱·Jenkins 파이프라인·Argo CD·Prometheus/Grafana 배포와 실제 알림 전달 시험은 아직 완료하지 않았다.
+
+| 실제 문제 | 수정 및 확인 결과 |
+|---|---|
+| EKS의 RunInstances 허용 부족 | 실제 Launch Template·private subnet·cluster SG·m6i.large·IMDSv2·암호화 20GiB로 제한한 복구 정책 연결 확인 |
+| Launch Template에서 SG 생략 | 두 번째 거부 메시지는 VPC default SG를 가리켰다. 정책 범위를 확대하지 않고 template에 기존 EKS cluster SG를 명시했고 노드가 기동됐다 |
+| Redis 생성 권한 거부 | provider가 생략하는 MultiAZ=false를 BoolIfExists로 처리한 뒤 생성 성공. 최초 실패의 단일 조건은 CloudTrail만으로 확정하지 않았다. 실제 TLS·인증·저장 암호화 활성, cache.t4g.micro, MultiAZ disabled 확인 |
+| MariaDB 파라미터 이름·암호 길이 | mariadb10.11의 log_slow_query/log_slow_query_time 사용. RDS MariaDB API 최대 41자에 맞춰 DB 암호만 40자로 수정하고 검증 범위 32–41자로 제한. 다른 서비스 비밀값은 유지 |
+| RDS 생성 확인 | db.t4g.micro, 20GiB, 비공개, 저장 암호화, TLS 강제, error/slowquery 로그 활성 확인 |
+
+관리형 coredns·vpc-cni·kube-proxy의 CreateAddon은 HTTP 403으로 실패했다. 요청 태그는 정상이며 현재 정책의 CreateAddon/TagResource 시뮬레이션은 allowed다. Kubernetes의 eks:addon-cluster-admin 바인딩도 존재한다. AWS 응답과 CloudTrail에 상세 거부 사유가 없어 원인을 확정하지 않았으며, 추측으로 관리자 권한이나 전체 EKS 권한을 추가하지 않았다. 기본 self-managed 네트워크와 DNS Pod는 동작하지만 관리형 애드온 전환 완료를 뜻하지 않는다.
+
+요청 태그 context 누락을 허용하는 OrderPageEksAddonCreateRecovery 정책을 연결하고 최신 plan(72개 유지·애드온 3개 생성·설정 검사 99개 통과)을 재적용했으나, 세 요청 모두 같은 CreateAddon HTTP 403으로 실패했다. 따라서 이 후보는 효과가 없었으며 사용자 콘솔 작업 후 실제 Role에서 연결 해제된 것을 확인했다. 기본 정책은 유지했고 실효성 없는 진단 생성 함수·테스트도 제거했다. 배포 Role의 연결 정책은 다시 17개다.
+
+후속 읽기 검사에서 eks:addon-manager의 Kubernetes 권한은 허용됐고 기본 aws-node·coredns·kube-proxy Pod 6개는 모두 Running이다. 새 CloudTrail 이벤트에도 상세 거부 사유는 없었다. EKS 기본 동작과 관리형 애드온 전환 실패를 구분하며, 원인은 아직 미확정이다. 추가적인 추측성 권한 확대는 하지 않았다.
+
+사용자 결정으로 이번 단기 실습은 **EKS 기본 self-managed CoreDNS·VPC CNI·kube-proxy를 유지하고 CI/CD를 우선**한다. 관리형 전환의 403을 해결한 것은 아니다. eks_addon_versions={}를 명시했고 관리형 자원이 생성되지 않았으므로 삭제할 애드온도 없다. 최신 plan은 **72개 모두 no-op, 생성·수정·삭제 0개**, 검토 99개 통과이며 추가 apply는 하지 않았다. 이미 관리형 애드온이 있는 환경에서 이 옵션으로 바꾸면 삭제가 계획되므로 별도 검토가 필요하다.
+
+기본 시스템 Pod 6개는 모두 Running/컨테이너 Ready다. 현재 이미지 버전: `amazon-k8s-cni:v1.22.4-eksbuild.14`, `aws-network-policy-agent:v1.4.0-eksbuild.4`, `coredns:v1.13.2-eksbuild.75`, `kube-proxy:v1.35.3-eksbuild.69`. 버전·업데이트는 운영자가 관리하며 Terraform이 이 Kubernetes 객체들의 drift를 관리한다고 주장하지 않는다. foundation mock 테스트 7개와 EKS·통합·Jenkins 설치 권한 관련 Node 테스트 26개가 통과했다.
+
+Jenkins Controller 설치까지 완료했다. 운영자 SSM 권한으로 Amazon Linux 2023의 cloud-init 완료·Docker·Java 21·Node 22를 확인한 뒤 공식 Jenkins LTS **2.580.3** WAR를 SHA256 검증 후 설치했다. kubectl v1.35.0도 공식 체크섬을 확인했다. systemd active/enabled, localhost:8080만 수신, /login HTTP 200을 실제 확인했다. Controller 사용자에 Docker 그룹이 없으며 built-in executor=0 설정을 넣었다. 초기 설정 마법사는 아직 완료하지 않았으므로 사용자 인증·플러그인·agent·Job 실행 검증은 남아 있다.
+
+PC Session Manager 플러그인의 AWS Authenticode 서명은 유효하다. 설치·터널 접속 완료 여부는 별도로 확인한다. 초기 관리자 암호를 명령 출력·Git·보고서에 기록하지 않았다. 설치용 OrderPageJenkinsSetupAccess는 agent 설정까지 완료한 뒤 해제하고 터널 정책은 운영 중 접속에만 사용한다.
+
+공식 확인: [Jenkins LTS](https://www.jenkins.io/changelog-stable/), [공식 WAR SHA256](https://get.jenkins.io/war-stable/2.580.3/jenkins.war.sha256), [2026-11-25 플러그인 보안 공지](https://www.jenkins.io/security/advisory/2026-11-25/). 플러그인은 설치 시 보안 수정 버전과 의존성을 검증해야 한다.
+
+비용은 이미 발생하고 있다. **12월 4일 05:46 KST 실험 중단, 13:46 KST까지 정리 완료** 시한은 처음 적용 시각 기준으로 유지한다. 자동 종료나 8만원 강제 상한은 없다.
+
+근거: [AWS Launch Template 보안 그룹 규칙](https://docs.aws.amazon.com/eks/latest/userguide/launch-templates.html), [RDS 생성 API 암호 길이](https://docs.aws.amazon.com/AmazonRDS/latest/APIReference/API_CreateDBInstance.html), [실제 적용 근거](security-evidence/deployment-bootstrap-2026-12-02.json).
+
+아래 최초 적용·plan 기록은 당시 상태이며, 현재 상태는 이 절을 우선한다.
+
+## 2026-12-02 실제 적용 — 비용 알림·최초 EKS 생성 완료
+
+AWS 임시 로그인과 배포 Role을 재확인했다. 통합 정책 13개는 기존 검토본과 일치하고, 운영 IP 제한도 일치했다. Kubernetes 1.35의 서울 표준 지원 상태를 실제 조회했다.
+
+Budget/SNS만 포함한 4개 target plan을 적용하다 SNS topic 정책의 SNS:*가 실제 API에서 거부됐다. 공식 지원 Action 11개를 열거해 HTTP 거부와 CloudWatch/Budget의 계정·source 제한을 유지했다. 새 plan은 기존 topic을 유지하고 나머지 3개만 생성했으며 적용 성공, Budget $45·80/100% ACTUAL 알림과 이메일 구독 승인 1개를 AWS 조회로 확인했다. 비용 초과 알림 자체의 전달 시험은 아직 하지 않았다.
+
+ec2:DescribeAddressesAttribute와 ec2:DescribePrefixLists 권한을 서울 리전 범위로 보완했다. 실제 EIP·S3 Gateway Endpoint의 정상 상태를 확인한 후 실패 표시(tainted)를 해제해 재생성을 피했다. 마지막 복구 plan은 EKS 관련 4개 생성·VPC 자원 15개 유지·수정/삭제 0개였으며 검토 18개를 통과했다. 적용은 완료됐고 EKS 1.35 ACTIVE를 확인했다. 실제 설정에서 표준 지원, private endpoint, public 접근 IP 제한, API 인증, 생성자 관리자 권한 비활성화, api/audit/authenticator 로그와 3일 보관을 확인했다. 워커·Jenkins·데이터 서비스·앱은 아직 배포하지 않았다. OIDC 정책 반영과 전체 인프라 plan 검토까지 완료했으며 전체 apply가 남았다.
+
+
+OIDC 정책 반영을 실제 AWS에서 확인했다. 배포 Role에는 통합 정책 14개와 기존 조회/state 정책 2개가 연결됐으며, 통합 정책 14개의 본문은 검토본과 일치한다. IAM 시뮬레이션에서 필수 프로젝트 태그를 가진 실제 클러스터 OIDC 생성은 allowed, 다른 issuer는 explicitDeny다. state 삭제·자기 권한 확대 거부도 유지된다.
+
+최신 전체 plan은 생성 52개·기존 유지 23개·수정/삭제 0개이며 보안·사양 검토 97개가 통과했다. 워커 m6i.large 2대, Jenkins m6i.large 1대, RDS db.t4g.micro, Redis cache.t4g.micro, MQ mq.m7g.medium으로 기존 예산안과 같다. 11월 27일 가격 근거와 48시간·NAT 5GB·로그 1GB·평균 1 LCU 가정은 $40.64다. 최신 가격 재조회나 청구액 보장이 아니며 세금·환율·제외 비용은 비용 문서를 따른다.
+
+아래 검토 시점에는 전체 plan 적용 전이었다. 최신 적용 결과는 위 절을 따른다. SNS 정책은 기존 적용 정책과 변경 없음이며, S3 공개 상품 이미지 정책은 ARN이 생성 후 확정되어 plan 원문이 unknown이다. 소스의 HTTPS GetObject 공개·HTTP 거부·백엔드 업로드 전용 Role 구조를 검토했으며 실제 생성 후 정책 대조가 남는다. plan/시뮬레이션 성공만으로 모든 생성 API 권한이나 서비스 기동을 보장하지 않는다. 다음은 이 52개 자원 적용 후 실제 연결·기동 검증이다.
+
+[실제 적용 근거](security-evidence/deployment-bootstrap-2026-12-02.json). SNS mock 검사 5개, IAM·정책 통합 회귀 검사 22개가 통과했다. 이 실패는 plan/모의 검사 통과가 실제 provider API 호출 성공을 보장하지 않음을 보여 준다.
+
+정리 완료 시한은 보수적으로 첫 Budget apply(12월 2일 13:46 KST)부터 계산해 **12월 4일 13:46 KST**다. 40시간 시점인 12월 4일 05:46부터는 새 실험을 멈추고 정리를 진행한다. 자동 종료는 없다. EKS 제어 영역·NAT·공인 IPv4가 과금 중이며 서비스가 미완성이어도 비용이 발생한다.
+
+공식 근거: [SNS topic 정책 지원 Action](https://docs.aws.amazon.com/sns/latest/dg/sns-access-policy-language-api-permissions-reference.html), [EIP 속성 조회 API](https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_DescribeAddressesAttribute.html).
 
 ## 지금 내릴 수 있는 판단
 
-**서비스 apply 전 준비와 plan 검토까지 완료했습니다. 실제 클라우드 기동·공개 배포·성능 검증 완료가 아닙니다.** 문법 검사, 로컬 테스트, AWS 읽기, AWS 생성/운영은 서로 다른 검증 단계입니다. JSON의 `readyForApply` 값이나 과거 pending 목록도 작성 시점의 기록입니다.
+**현재는 비용 알림 적용 후 인프라 일부가 생성된 상태입니다. 아래 11월 27일 plan·검사 결과는 준비 당시 기록이며 실제 적용 결과는 위 12월 2일 절을 우선합니다.** 문법 검사, 로컬 테스트, AWS 읽기, AWS 생성/운영은 서로 다른 검증 단계입니다. JSON의 `readyForApply` 값이나 과거 pending 목록도 작성 시점의 기록입니다.
 
 <a id="plans"></a>
 ## Terraform plan·설정 점검

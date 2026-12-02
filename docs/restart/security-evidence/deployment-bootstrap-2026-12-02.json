@@ -1,0 +1,382 @@
+{
+  "date": "2026-12-02",
+  "status": "jenkins-controller-installed-awaiting-local-tunnel-and-wizard",
+  "budgetSns": {
+    "date": "2026-12-02",
+    "topicExists": true,
+    "policyAcceptedByAws": true,
+    "policyGuardChecked": true,
+    "budgetUsd": 45,
+    "budgetPeriod": "MONTHLY",
+    "actualThresholds": [
+      80,
+      100
+    ],
+    "emailSubscriptionConfirmed": true,
+    "confirmedCount": "1",
+    "pendingCount": "0",
+    "budgetAlertDeliveryTested": false,
+    "eksApplied": false
+  },
+  "firstBudgetAttempt": {
+    "topicCreated": true,
+    "policyRejected": "InvalidParameter: Policy statement action out of service scope",
+    "fix": "Explicit supported SNS topic actions; HTTP deny and source restrictions retained"
+  },
+  "eksAttempt": {
+    "completed": true,
+    "errorAction": null,
+    "createdVpcResources": 15,
+    "eksCreated": true,
+    "natCreated": true,
+    "workersCreated": false,
+    "eipAllocated": true,
+    "s3EndpointTainted": false
+  },
+  "eipRecovery": {
+    "date": "2026-12-02",
+    "allocationMatchesState": true,
+    "ipMatchesState": true,
+    "domainIsVpc": true,
+    "projectTagsMatch": true,
+    "unassociated": true,
+    "tainted": false,
+    "observationStage": "Before NAT creation; allocation checked, then untainted"
+  },
+  "runtime": {
+    "automaticShutdown": false,
+    "targetKrw": 80000,
+    "firstApplyStartedUtc": "2026-12-02T13:46:11.2314191+09:00",
+    "maximumHours": 48,
+    "cleanupMustFinishUtc": "2026-12-04T13:46:11.2314191+09:00",
+    "stopNewExperimentsUtc": "2026-12-04T05:46:11.2314191+09:00"
+  },
+  "tests": {
+    "terraformMonitoringMockPassed": 5,
+    "nodeIamPassed": 22,
+    "prefixReadPolicyTestsPassed": 10,
+    "iamAndDelegationPassed": 37
+  },
+  "limitations": [
+    "Managed add-on transition was deferred by user decision, not fixed.",
+    "Self-managed system workloads require operator version/health management.",
+    "Application, CI/CD and Prometheus/Grafana runtime validation remain pending.",
+    "Cloud resources are charging; no automatic shutdown.",
+    "Jenkins controller is installed; local tunnel, wizard, plugins, agent and Jobs remain incomplete."
+  ],
+  "prefixReadPolicyValidationFindings": 0,
+  "eksLiveChecks": {
+    "active": true,
+    "version": true,
+    "standardSupport": true,
+    "privateEndpoint": true,
+    "publicCidrsMatch": true,
+    "apiAuth": true,
+    "creatorAccessEntryAbsent": true,
+    "logTypes": true,
+    "threeDayLogs": true
+  },
+  "finalRecoveryPlan": {
+    "create": 4,
+    "unchanged": 15,
+    "update": 0,
+    "delete": 0,
+    "checksPassed": 18
+  },
+  "oidcBindingReview": {
+    "applied": true,
+    "existingPolicyToEdit": "OrderPageDeployBundle10",
+    "newPolicy": "OrderPageDeployBundle14",
+    "otherBundlesUnchanged": 12,
+    "awsValidationFindings": 0,
+    "order": "attach-new-bound-policy-before-removing-old-unbound-deny",
+    "attachedPolicies": 16,
+    "effectiveSimulation": [
+      {
+        "target": "actual-cluster",
+        "expected": "allowed",
+        "decision": "allowed",
+        "passed": true
+      },
+      {
+        "target": "different-issuer",
+        "expected": "explicitDeny",
+        "decision": "explicitDeny",
+        "passed": true
+      }
+    ]
+  },
+  "fullPlanReview": {
+    "applied": true,
+    "counts": {
+      "create": 52,
+      "no-op": 23
+    },
+    "checksPassed": 97,
+    "sizing": {
+      "workers": [
+        "m6i.large"
+      ],
+      "workerScaling": [
+        {
+          "desired_size": 2,
+          "max_size": 2,
+          "min_size": 2
+        }
+      ],
+      "jenkins": "m6i.large",
+      "rds": "db.t4g.micro",
+      "redis": "cache.t4g.micro",
+      "mq": "mq.m7g.medium"
+    },
+    "modeled48hUsd": 40.64,
+    "priceDate": "2026-11-27",
+    "pending": [
+      "Full infrastructure apply",
+      "Product bucket policy verification after ARN resolves",
+      "Actual services, credentials injection and alarm delivery"
+    ]
+  },
+  "fullApply": {
+    "completed": false,
+    "managedStateInstances": 61,
+    "taintedTypes": [
+      "aws_db_parameter_group"
+    ],
+    "failures": [
+      "EKS CreateNodegroup launch template authorization",
+      "ElastiCache CreateReplicationGroup authorization",
+      "RDS ModifyDBParameterGroup unsupported slow_query_log"
+    ],
+    "mqCreated": true,
+    "jenkinsRunning": true,
+    "jenkinsPublicIp": false,
+    "jenkinsImdsv2Required": true,
+    "workersCreated": false,
+    "redisCreated": false,
+    "rdsInstanceCreated": false
+  },
+  "rdsParameterFix": {
+    "applied": true,
+    "testsPassed": 11,
+    "terraformValidatePassed": true,
+    "newNames": [
+      "log_slow_query",
+      "log_slow_query_time"
+    ]
+  },
+  "recovery": {
+    "applied": false,
+    "policyValidationFindings": 0,
+    "eksDecodedImplicitDeny": true,
+    "eksCandidateSimulation": "allowed",
+    "redisCauseConfirmed": false,
+    "redisCandidate": "Permit omitted MultiAZ=false; retain all other create restrictions",
+    "parameterGroupUntaintedAfterLiveVerification": true,
+    "planCounts": {
+      "create": 14,
+      "update": 1,
+      "unchanged": 60,
+      "delete": 0
+    },
+    "planChecksPassed": 98,
+    "testsPassed": 16,
+    "diagnosticPolicyRemovalPending": true
+  },
+  "observationNote": "Earlier attempts and plans are historical snapshots. currentRecovery is the latest result.",
+  "currentRecovery": {
+    "policyAttachedAndMatched": true,
+    "attachedDeployPolicies": 17,
+    "completed": false,
+    "latestPlan": {
+      "create": 3,
+      "unchanged": 72,
+      "update": 0,
+      "delete": 0,
+      "checksPassed": 99,
+      "applied": false
+    },
+    "testsPassed": 28,
+    "terraformValidatePassed": true,
+    "live": {
+      "observedAt": "2026-12-02T06:30:21.102Z",
+      "rds": {
+        "status": "available",
+        "type": "db.t4g.micro",
+        "private": true,
+        "encrypted": true,
+        "multiAz": false,
+        "storage": 20,
+        "logs": [
+          "error",
+          "slowquery"
+        ],
+        "parameters": {
+          "log_output": "FILE",
+          "log_slow_query": "1",
+          "log_slow_query_time": "1",
+          "require_secure_transport": "1"
+        }
+      },
+      "nodes": {
+        "status": "ACTIVE",
+        "types": [
+          "m6i.large"
+        ],
+        "scaling": {
+          "minSize": 2,
+          "maxSize": 2,
+          "desiredSize": 2
+        },
+        "issues": []
+      },
+      "redis": {
+        "status": "available",
+        "type": "cache.t4g.micro",
+        "tls": true,
+        "auth": true,
+        "encrypted": true,
+        "multiAz": "disabled"
+      }
+    },
+    "nodesReady": 2,
+    "cloudwatchAlarmsCreated": 7,
+    "cloudwatchDashboardCreated": true,
+    "addons": {
+      "created": 0,
+      "failed": 3,
+      "api": "CreateAddon",
+      "http": 403,
+      "requestTagsCorrect": true,
+      "createAndTagSimulation": "allowed",
+      "addonManagerBindingPresent": true,
+      "causeConfirmed": false
+    },
+    "diagnosticPolicyRemovalPending": true
+  },
+  "addonDiagnostic": {
+    "policy": "OrderPageEksAddonCreateRecovery",
+    "applied": false,
+    "diagnosticCandidate": true,
+    "causeConfirmed": false,
+    "characters": 441,
+    "findings": [],
+    "simulations": [
+      {
+        "case": "addon-missing-tag-context",
+        "expected": "allowed",
+        "decision": "allowed",
+        "passed": true
+      },
+      {
+        "case": "addon-correct-tags",
+        "expected": "allowed",
+        "decision": "allowed",
+        "passed": true
+      },
+      {
+        "case": "addon-wrong-tag",
+        "expected": "implicitDeny",
+        "decision": "implicitDeny",
+        "passed": true
+      },
+      {
+        "case": "addon-other-cluster",
+        "expected": "explicitDeny",
+        "decision": "explicitDeny",
+        "passed": true
+      },
+      {
+        "case": "addon-other-region",
+        "expected": "explicitDeny",
+        "decision": "explicitDeny",
+        "passed": true
+      },
+      {
+        "case": "node-still-requires-tags",
+        "expected": "implicitDeny",
+        "decision": "implicitDeny",
+        "passed": true
+      }
+    ],
+    "originalBundleUnchanged": true,
+    "testsPassed": 25,
+    "rollback": "Detach only OrderPageEksAddonCreateRecovery if ineffective; original bundle unchanged",
+    "planTagsRemainRequired": true,
+    "attempted": true,
+    "policyMatchedBeforeRetry": true,
+    "attachedNow": false,
+    "detachmentVerified": true,
+    "retrySucceeded": false,
+    "retryHttp": 403,
+    "failedAddons": 3,
+    "candidateSourceRemoved": true,
+    "currentAttachedDeployPolicies": 17,
+    "addonManagerCanManageAll": true,
+    "systemPodsRunning": 6
+  },
+  "selfManagedBaseline": {
+    "userApproved": true,
+    "managedAddonErrorResolved": false,
+    "plan": {
+      "unchanged": 72,
+      "create": 0,
+      "update": 0,
+      "delete": 0,
+      "checksPassed": 99
+    },
+    "additionalApply": false,
+    "live": {
+      "systemPods": 6,
+      "allRunning": true,
+      "allContainersReady": true,
+      "images": [
+        "amazon-k8s-cni:v1.22.4-eksbuild.14",
+        "aws-network-policy-agent:v1.4.0-eksbuild.4",
+        "coredns:v1.13.2-eksbuild.75",
+        "kube-proxy:v1.35.3-eksbuild.69"
+      ]
+    },
+    "mockTestsPassed": 7,
+    "nodeTestsPassed": 26
+  },
+  "jenkinsAccess": {
+    "hostRunning": true,
+    "private": true,
+    "imdsv2": true,
+    "ssmRead": {
+      "permitted": true,
+      "status": "Online"
+    },
+    "policies": [
+      {
+        "name": "OrderPageJenkinsSetupAccess",
+        "characters": 916,
+        "findings": []
+      },
+      {
+        "name": "OrderPageJenkinsTunnelAccess",
+        "characters": 1401,
+        "findings": []
+      }
+    ],
+    "applied": true
+  },
+  "jenkinsController": {
+    "installed": true,
+    "version": "2.580.3",
+    "sha256": "39f69dbd41d78b050183684f81e2eb581bf032ed1c529e5d8fa8884b5fd062e2",
+    "warChecksumVerified": true,
+    "kubectlChecksumVerified": true,
+    "ssmOnline": true,
+    "serviceActive": true,
+    "serviceEnabled": true,
+    "loopbackOnly": true,
+    "loginHttpStatus": 200,
+    "controllerInDockerGroup": false,
+    "wizardComplete": false,
+    "agentConfigured": false,
+    "pipelineRun": false,
+    "secretsPrinted": false
+  }
+}

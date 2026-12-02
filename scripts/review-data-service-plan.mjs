@@ -18,7 +18,7 @@ export function reviewDataServicePlan(plan,rdsVersion) {
   check('mariadb-encrypted-fixed-storage',db.storage_encrypted===true&&db.storage_type==='gp3'&&db.allocated_storage===20&&db.max_allocated_storage===0);
   check('mariadb-backup-and-insights',db.backup_retention_period===1&&db.performance_insights_enabled===false);
   check('mariadb-lab-cleanup',db.deletion_protection===false&&db.skip_final_snapshot===true&&db.delete_automated_backups===true);
-  const expected={require_secure_transport:'1',slow_query_log:'1',long_query_time:'1',log_output:'FILE'};
+  const expected={require_secure_transport:'1',log_slow_query:'1',log_slow_query_time:'1',log_output:'FILE'};
   check('mariadb-tls-and-log-parameters',pg.name==='orderpage-dev-mariadb-parameter-group'&&pg.family==='mariadb10.11'&&pg.parameter?.length===4&&Object.entries(expected).every(([name,value])=>pg.parameter.filter(p=>p.name===name&&p.value===value).length===1));
   check('mariadb-subnet-and-parameter-names',value('aws_db_subnet_group').name==='orderpage-dev-mariadb-subnet-group'&&db.db_subnet_group_name==='orderpage-dev-mariadb-subnet-group'&&db.parameter_group_name==='orderpage-dev-mariadb-parameter-group');
   check('mariadb-logs',JSON.stringify([...(db.enabled_cloudwatch_logs_exports||[])].sort())==='["error","slowquery"]');
@@ -36,8 +36,12 @@ export function reviewDataServicePlan(plan,rdsVersion) {
   // 비밀의 값은 반환하지 않는다. 민감 표기와 값의 존재만 검사하며 강도/회전 검증을 대신하지 않는다.
   const sensitive=t=>ofType(t)[0]?.change?.after_sensitive||{};
   const present=v=>typeof v==='string'&&v.length>=32;
-  check('database-and-redis-secrets-marked-sensitive',present(db.password)&&sensitive('aws_db_instance').password===true&&present(cache.auth_token)&&sensitive('aws_elasticache_replication_group').auth_token===true);
-  check('broker-secret-marked-sensitive',mq.user?.length===1&&mq.user[0].username==='orderadmin'&&present(mq.user[0].password)&&(sensitive('aws_mq_broker').user===true||sensitive('aws_mq_broker').user?.[0]?.password===true));
+  check('database-and-redis-secrets-marked-sensitive',present(db.password)&&db.password.length<=41&&sensitive('aws_db_instance').password===true&&present(cache.auth_token)&&sensitive('aws_elasticache_replication_group').auth_token===true);
+  // RabbitMQ는 사용자 관리 API가 없어 refresh 후 user가 비어 있을 수 있다.
+  // 신규 생성/변경에는 기존 비밀 검증을 유지하고 no-op만 따로 판정한다.
+  const brokerNoOp=JSON.stringify(ofType('aws_mq_broker')[0]?.change?.actions)==='["no-op"]';
+  const rabbitUsersNotReturned=brokerNoOp&&mq.engine_type==='RabbitMQ'&&mq.user?.length===0&&sensitive('aws_mq_broker').user===true;
+  check('broker-secret-marked-sensitive',rabbitUsersNotReturned||(mq.user?.length===1&&mq.user[0].username==='orderadmin'&&present(mq.user[0].password)&&(sensitive('aws_mq_broker').user===true||sensitive('aws_mq_broker').user?.[0]?.password===true)));
   return {resourceCount:selected.length,checks,passed:checks.every(c=>c.passed),readyForApply:false,
     unresolved:['Subnet/SG IDs and exact private-network connections require final plan/state review.','Logging delivery permissions and effective AWS authorization remain unverified.','Versions, regional availability, prices and runtime budget must be checked before apply.'],
     limitations:['Known settings only; not an apply gate or spending cap.','Lab cleanup settings intentionally discard test data; production data needs a separate backup decision.','RabbitMQ users are not fully reconciled by this Terraform provider.']};

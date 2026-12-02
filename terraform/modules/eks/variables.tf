@@ -33,13 +33,16 @@ variable "admin_principal_arn" {
   }
 }
 variable "addon_versions" {
-  type = map(string)
+  description = "빈 맵이면 EKS 기본 self-managed 구성을 유지한다. 관리형 전환 시 세 버전을 모두 지정한다."
+  type        = map(string)
+  default     = {}
+  nullable    = false
   validation {
     condition = (
-      toset(keys(var.addon_versions)) == toset(["vpc-cni", "coredns", "kube-proxy"]) &&
-      alltrue([for version in values(var.addon_versions) : can(regex("^v[0-9]+\\.[0-9]+\\.[0-9]+-eksbuild\\.[0-9]+$", version))])
+      length(var.addon_versions) == 0 || (toset(keys(var.addon_versions)) == toset(["vpc-cni", "coredns", "kube-proxy"]) &&
+      alltrue([for version in values(var.addon_versions) : can(regex("^v[0-9]+\\.[0-9]+\\.[0-9]+-eksbuild\\.[0-9]+$", version))]))
     )
-    error_message = "기본 add-on 3개의 호환 버전(vX.Y.Z-eksbuild.N)을 지정해야 합니다."
+    error_message = "기본 구성 유지에는 빈 맵, 관리형 전환에는 add-on 3개의 호환 버전(vX.Y.Z-eksbuild.N)이 필요합니다."
   }
 }
 variable "tags" {

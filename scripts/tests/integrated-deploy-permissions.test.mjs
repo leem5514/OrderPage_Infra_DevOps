@@ -121,18 +121,23 @@ test('별도 삭제 후보는 상품 객체·백엔드 이미지만 허용하고
   assert.equal(evaluate(cleanup,{...request,resource:`arn:aws:s3:::orderpage-devops-tfstate-${account}-ap-northeast-2/state` }),'implicitDeny');
   assert.equal(evaluate(cleanup,{...request,action:'s3:DeleteObjectVersion'}),'implicitDeny');
 });
-test('Jenkins 터널은 실제 ID·태그·문서 접근 검사를 요구하고 타인 세션 종료를 막는다',()=>{
+test('Jenkins 터널은 실제 ID·태그·포트포워딩 문서와 본인 데이터 채널만 허용한다',()=>{
   const id='i-0123456789abcdef0',user='AROAEXAMPLE:operator';
   // 이 단위 테스트에서만 IAM 정책 변수 값을 대입한다. 실제 AWS의 변수/태그 평가는 원격 검증 대상이다.
   const session=[JSON.parse(JSON.stringify(renderJenkinsTunnelPermissions(account,id)).replaceAll('${aws:userid}',user))];
-  const c={...context,'ssm:SessionDocumentAccessCheck':'true','ssm:resourceTag/Project':'orderpage','ssm:resourceTag/Environment':'dev','ssm:resourceTag/Name':'orderpage-dev-jenkins'};
+  const c={...context,'ssm:resourceTag/Project':'orderpage','ssm:resourceTag/Environment':'dev','ssm:resourceTag/Name':'orderpage-dev-jenkins'};
   const start={action:'ssm:StartSession',resource:arn('ec2','instance/'+id),context:c};
   assert.equal(evaluate(session,start),'allowed');
   assert.equal(evaluate(session,{...start,resource:arn('ec2','instance/i-11111111111111111')}),'implicitDeny');
-  assert.equal(evaluate(session,{...start,context:{...c,'ssm:SessionDocumentAccessCheck':'false'}}),'implicitDeny');
+  assert.equal(evaluate(session,{...start,context:{...c,'ssm:resourceTag/Name':'other'}}),'implicitDeny');
+  assert.equal(evaluate(session,{...start,resource:'arn:aws:ssm:ap-northeast-2::document/AWS-StartPortForwardingSession',context}),'allowed');
+  assert.equal(evaluate(session,{...start,resource:'arn:aws:ssm:ap-northeast-2::document/AWS-StartInteractiveCommand',context}),'implicitDeny');
   const end={action:'ssm:TerminateSession',resource:arn('ssm','session/operator-example'),context:{...context,'ssm:resourceTag/aws:ssmmessages:target-id':id,'ssm:resourceTag/aws:ssmmessages:session-id':user}};
   assert.equal(evaluate(session,end),'allowed');
   assert.equal(evaluate(session,{...end,context:{...end.context,'ssm:resourceTag/aws:ssmmessages:session-id':'another'}}),'implicitDeny');
+  assert.equal(evaluate(session,{...end,action:'ssmmessages:OpenDataChannel'}),'allowed');
+  assert.equal(evaluate(session,{...end,action:'ssmmessages:OpenDataChannel',context:{...end.context,'ssm:resourceTag/aws:ssmmessages:session-id':'another'}}),'implicitDeny');
+  assert.equal(evaluate(session,{...end,action:'ssmmessages:OpenDataChannel',context:{...end.context,'ssm:resourceTag/aws:ssmmessages:target-id':'i-11111111111111111'}}),'implicitDeny');
   assert.throws(()=>renderJenkinsTunnelPermissions(account,'*'));
   assert.throws(()=>renderJenkinsTunnelPermissions(account,id+'\n'));
 });

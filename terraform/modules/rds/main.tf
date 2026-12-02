@@ -32,11 +32,12 @@ resource "aws_db_parameter_group" "this" {
     value = "1" # RDS parameter API의 boolean ON 표현.
   }
   parameter {
-    name  = "slow_query_log"
+    # RDS mariadb10.11에서 사용하는 이름. 이전 slow_query_log는 API가 거부한다.
+    name  = "log_slow_query"
     value = "1"
   }
   parameter {
-    name  = "long_query_time"
+    name  = "log_slow_query_time"
     value = "1"
   }
   parameter {

@@ -136,6 +136,18 @@ const fixture = () => ({resource_changes: [
   ...['coredns','kube-proxy','vpc-cni'].map(addon_name => resource('aws_eks_addon', {cluster_name:'orderpage-dev', addon_name, addon_version:'v1.2.3-eksbuild.1', service_account_role_arn:null, pod_identity_association:[]}))
 ]});
 
+test('명시적 빈 add-on 맵만 기본 구성 유지로 인정하고 관리형 삭제는 거부한다', () => {
+  const p=fixture();
+  p.variables={eks_addon_versions:{value:{}}};
+  p.resource_changes=p.resource_changes.filter(r=>r.type!=='aws_eks_addon');
+  assert.equal(reviewEksServicePlan(p,version).passed,true);
+  delete p.variables;
+  assert.equal(reviewEksServicePlan(p,version).passed,false);
+  p.variables={eks_addon_versions:{value:{}}};
+  p.resource_changes.push({mode:'managed',type:'aws_eks_addon',change:{actions:['delete'],after:null}});
+  assert.equal(reviewEksServicePlan(p,version).passed,false);
+});
+
 test('전체 5개와 최초 클러스터 1개 plan을 구분하고 값을 공개하지 않는다', () => {
   const p = fixture();
   p.resource_changes[0].change.after.private_marker = 'SENSITIVE_FIXTURE_ONLY';

@@ -104,9 +104,11 @@ resource "aws_eks_access_policy_association" "operator" {
   }
 }
 
-# AMI/user-data/SG는 EKS가 관리한다. 디스크 암호화와 IMDSv2만 명시한다.
+# AMI/user-data는 EKS가 관리한다. SG는 실제 cluster SG로 지정한다.
+# 미지정 시 사전 RunInstances 검사가 VPC default SG를 사용해 최소 권한 정책에서 거부된다.
 resource "aws_launch_template" "node" {
-  name_prefix = "${var.cluster_name}-node-"
+  name_prefix            = "${var.cluster_name}-node-"
+  vpc_security_group_ids = [aws_eks_cluster.this.vpc_config[0].cluster_security_group_id]
   metadata_options {
     http_endpoint               = "enabled"
     http_tokens                 = "required"
