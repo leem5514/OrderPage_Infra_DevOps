@@ -28,11 +28,13 @@ export function renderJenkinsTunnelPermissions(accountId,instanceId) {
   if(typeof instanceId!=='string'||!/^i-[a-f0-9]{17}(?![\s\S])/.test(instanceId))throw Error('검증한 Jenkins instance ID가 필요합니다.');
   const region='ap-northeast-2',condition={StringEquals:{'aws:PrincipalAccount':accountId,'aws:RequestedRegion':region}};
   return {Version:'2012-10-17',Statement:[
-    {Sid:'ConnectJenkinsOnly',Effect:'Allow',Action:'ssm:StartSession',Resource:`arn:aws:ec2:${region}:${accountId}:instance/${instanceId}`,Condition:{Bool:{'ssm:SessionDocumentAccessCheck':'true'},StringEquals:{...condition.StringEquals,'ssm:resourceTag/Project':'orderpage','ssm:resourceTag/Environment':'dev','ssm:resourceTag/Name':'orderpage-dev-jenkins'}}},
+    // AWS 공식 태그 제한 예시처럼 instance와 허용 document를 따로 지정한다.
+    // SessionDocumentAccessCheck=true를 추가로 요구하던 기존 정책은 실제 StartSession에서 거부됐다.
+    {Sid:'ConnectJenkinsOnly',Effect:'Allow',Action:'ssm:StartSession',Resource:`arn:aws:ec2:${region}:${accountId}:instance/${instanceId}`,Condition:{StringEquals:{...condition.StringEquals,'ssm:resourceTag/Project':'orderpage','ssm:resourceTag/Environment':'dev','ssm:resourceTag/Name':'orderpage-dev-jenkins'}}},
     {Sid:'ReadJenkinsConnection',Effect:'Allow',Action:'ssm:GetConnectionStatus',Resource:`arn:aws:ec2:${region}:${accountId}:instance/${instanceId}`,Condition:condition},
     {Sid:'PortForwardingDocumentOnly',Effect:'Allow',Action:'ssm:StartSession',Resource:`arn:aws:ssm:${region}::document/AWS-StartPortForwardingSession`,Condition:condition},
     // AWS가 세션에 기록하는 소유자·target 태그로 종료 범위를 제한한다. 사용자 지정 태그가 아니다.
-    {Sid:'TerminateOwnJenkinsSession',Effect:'Allow',Action:'ssm:TerminateSession',Resource:`arn:aws:ssm:${region}:${accountId}:session/*`,Condition:{StringEquals:{...condition.StringEquals,'ssm:resourceTag/aws:ssmmessages:target-id':instanceId,'ssm:resourceTag/aws:ssmmessages:session-id':'${aws:userid}'}}}
+    {Sid:'ConnectAndTerminateOwnJenkinsSession',Effect:'Allow',Action:['ssmmessages:OpenDataChannel','ssm:TerminateSession'],Resource:`arn:aws:ssm:${region}:${accountId}:session/*`,Condition:{StringEquals:{...condition.StringEquals,'ssm:resourceTag/aws:ssmmessages:target-id':instanceId,'ssm:resourceTag/aws:ssmmessages:session-id':'${aws:userid}'}}}
   ]};
 }
 

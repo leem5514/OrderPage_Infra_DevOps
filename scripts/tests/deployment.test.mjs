@@ -26,6 +26,19 @@ const tf = {
 };
 const settings = {imageDigest:'sha256:'+'a'.repeat(64),frontendOrigin:'https://devops.auctionbid.shop',adminEmail:'admin@example.test'};
 const config = deploymentConfig(tf, settings);
+test('MQ dual-stack 호스트 허용 및 HTTPS 포트/타 리전/외부 도메인 거부', () => {
+  const changed=structuredClone(tf);
+  const data=changed.data_endpoints.value;
+  data.rabbitmq_host='b-example.mq.ap-northeast-2.on.aws';
+  assert.equal(deploymentConfig(changed,settings).rabbitmqHost,data.rabbitmq_host);
+  for(const bad of ['b-example.mq.ap-northeast-2.on.aws:16001','b-example.mq.us-east-1.on.aws','b-example.mq.ap-northeast-2.on.aws.evil.test']) {
+    data.rabbitmq_host=bad;
+    assert.throws(()=>deploymentConfig(changed,settings));
+  }
+  data.rabbitmq_host='b-example.mq.ap-northeast-2.on.aws';
+  data.rabbitmq_port=16001;
+  assert.throws(()=>deploymentConfig(changed,settings));
+});
 const out = createOverlay(config, path.join(repoRoot, '.local/deploy', 'validation-'+Date.now()));
 const docs = renderDeployment(out);
 const get = kind => docs.find(doc => doc.kind === kind);

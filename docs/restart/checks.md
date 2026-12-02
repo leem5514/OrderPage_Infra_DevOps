@@ -2,7 +2,20 @@
 
 > **문서 용도:** 앱·비밀정보·IAM·Terraform 점검을 한곳에서 읽습니다. 기준일: 2026-12-02, 11월 27일 준비 검사와 12월 2일 실제 적용 결과를 구분합니다. 아래 숫자는 기록 당시 검사 결과이며 이번 문서 정리에서 앱 전체를 다시 검사했다는 뜻이 아닙니다. [문서 지도](README.md)
 
-## 현재 배포 상태 — 기본 EKS 구성 유지, CI/CD 준비
+## 최신 확인 — 첫 CI 성공과 MQ 접속 정보 수정
+
+2026-12-02 Jenkins 관리자 설정과 전용 ec2-agent 연결 후 빌드 #3이 성공했다. Java 21 테스트, Docker 이미지 생성, ECR 업로드까지 완료했으며 GitOps PR 단계는 최초 이미지 준비 설정에 따라 건너뛰었다. 제공된 로그 기준 전체 약 5분 19초이며 최초 다운로드가 포함된 단일 측정이다. 중단된 이전 빌드는 성능 비교 표본에 포함하지 않는다.
+
+- EC2에서 ECR digest를 재조회해 빌드 결과와 일치함을 확인했다. Docker 인증 설정 1개를 검사했고 남은 auths 항목은 없었다. 키·암호를 출력하지 않았다.
+- Jenkins 터널은 실제 인스턴스·태그·포트포워딩 문서로 제한하고 본인 세션의 데이터 채널 권한을 보완했다. 실제 터널 HTTP 200 및 에이전트 Online을 확인했다.
+- MQ API의 첫 endpoint는 HTTPS :16001, 두 번째가 AMQPS :5671이었다. 배열 첫 항목을 선택하던 Terraform 오류를 프로토콜 선택으로 수정했다. 서울의 amazonaws.com/on.aws 호스트를 허용하고 다른 리전·외부 도메인·HTTPS 포트를 거부한다. 보안 그룹은 5671만 유지한다.
+- 관리형 데이터 Terraform mock 테스트 6개, 배포/Helm 렌더 테스트 8개, Jenkins 권한 테스트 15개 통과. 실제 plan은 72개 리소스 모두 no-op이며 data_endpoints 출력만 변경된다. 이 plan은 아직 적용하지 않았다.
+- 수정 plan의 예정 출력과 실제 ECR digest로 로컬 배포 파일 7개를 렌더링했다. 로컬 준비물은 Git 제외 경로에 보관하고 클러스터에는 적용하지 않았다.
+- 사용자가 Route 53 영역을 생성하고 가비아 NS 위임 및 ACM CNAME을 등록했다. 공개 CNAME 조회는 성공했고 마지막 ACM 조회는 PENDING_VALIDATION이다. Route 53 영역은 현재 Terraform 관리 대상이 아니다.
+
+다음은 인증서 ISSUED 확인, 수정 출력의 상태 반영, ALB Controller·앱 전용 계정/Secret·Argo CD 및 앱 배포다. Prometheus/Grafana·실제 알림 전달·무중단 검증은 아직 완료하지 않았다. 운영 정리 시한은 2026-12-04 13:46 KST를 유지한다.
+
+## 이전 확인 — 기본 EKS 구성 유지, CI/CD 준비
 
 12월 2일 복구 정책 연결을 AWS에서 확인하고 두 차례 복구 apply를 진행했다. **EKS node group ACTIVE, 워커 2대 Ready, Redis와 RDS available**까지 확인했다. CloudWatch 경보 7개와 대시보드도 생성됐다. 앱·Jenkins 파이프라인·Argo CD·Prometheus/Grafana 배포와 실제 알림 전달 시험은 아직 완료하지 않았다.
 

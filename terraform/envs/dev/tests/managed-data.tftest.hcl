@@ -86,6 +86,21 @@ run "redis_requires_tls_and_auth" {
 run "mq_private_amqps_single_instance" {
   command = plan
   module { source = "../../modules/amazonmq" }
+  override_resource {
+    target          = aws_mq_broker.this
+    override_during = plan
+    values = {
+      instances = [{
+        console_url = "https://b-example.mq.ap-northeast-2.on.aws"
+        ip_address  = "10.20.1.20"
+        endpoints   = ["https://b-example.mq.ap-northeast-2.on.aws:16001", "amqps://b-example.mq.ap-northeast-2.on.aws:5671"]
+      }]
+    }
+  }
+  assert {
+    condition     = output.rabbitmq_host == "b-example.mq.ap-northeast-2.on.aws" && output.amqps_endpoint == "amqps://b-example.mq.ap-northeast-2.on.aws:5671"
+    error_message = "HTTPS가 앞에 있어도 AMQPS 주소를 선택하고 호스트에서 포트를 제거해야 합니다."
+  }
   variables {
     vpc_id                    = "vpc-00000000000000001"
     subnet_ids                = ["subnet-00000000000000001", "subnet-00000000000000002"]
