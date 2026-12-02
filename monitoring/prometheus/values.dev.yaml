@@ -23,6 +23,8 @@ kubeStateMetrics:
 nodeExporter:
   enabled: true
 prometheusOperator:
+  tls:
+    enabled: false # admission webhook 비활성 시 생성되지 않는 TLS Secret mount도 끈다.
   admissionWebhooks:
     enabled: false # 이번 실습은 자체 PrometheusRule을 설치하지 않는다.
   resources:

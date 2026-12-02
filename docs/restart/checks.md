@@ -2,7 +2,19 @@
 
 > **문서 용도:** 앱·비밀정보·IAM·Terraform 점검을 한곳에서 읽습니다. 기준일: 2026-12-02, 11월 27일 준비 검사와 12월 2일 실제 적용 결과를 구분합니다. 아래 숫자는 기록 당시 검사 결과이며 이번 문서 정리에서 앱 전체를 다시 검사했다는 뜻이 아닙니다. [문서 지도](README.md)
 
-## 최신 확인 — 백엔드 HTTPS 배포 완료
+## 최신 확인 — 모니터링 실제 설치 (2026-12-02)
+
+Metrics Server chart 3.14.0/app 0.9.0과 kube-prometheus-stack 92.7.0을 기존 EKS 두 노드에 설치했다. Grafana 13.2.4, Prometheus 3.15.0이며 새 EC2·LoadBalancer·PVC는 만들지 않았다. 관측 Pod 6개 모두 Running/Ready, 재시작 0회다. Metrics API에서 노드와 백엔드 CPU/메모리를 실제 조회했다.
+
+최초 설치에서 admission webhook을 껐지만 Operator TLS mount가 남아 존재하지 않는 Secret을 기다리는 FailedMount를 확인했다. prometheusOperator.tls.enabled=false로 보완하고 렌더 테스트에 해당 mount 부재 검사를 추가했다. 복구 후 Helm revision 2에도 동일 설정을 반영했다. 테스트 4개 통과.
+
+Prometheus Targets에서 백엔드 2개, node-exporter 2개, kubelet 6개, kube-state-metrics 및 기타 대상 모두 UP을 확인했다. 초기 scrape 대기 중 kubelet 1개가 UP이 아니었으나 후속 조회에서 해소됐다. HTTP histogram 시계열 2001개, 백엔드 CPU 시계열 2개, 가용 replica 값 2를 확인했다. 이는 부하 실험 결과나 성능 개선율이 아니다.
+
+Grafana 내부 health는 database=ok이고 관리자 인증으로 OrderPage | API and Kubernetes 대시보드(uid=orderpage-devops) 로딩을 확인했다. 관리 UI는 localhost:13000, Prometheus는 localhost:19090 포트포워딩만 사용한다. 관리자 암호는 기존 Secret과 로컬 DPAPI 암호화 파일에 보관하며 Git에 넣지 않는다. 메모리 저장소이므로 Pod 재생성 시 지표 유실 가능성이 있고 실험 후 원본 내보내기가 필요하다.
+
+Jenkins 프론트 첫 실행은 테스트 9개·린트·빌드·정적 패키지 준비 성공, 다음 운영 실행은 Vercel REST 배포 및 운영 별칭/파일 검증 성공을 사용자 제공 로그에서 확인했다. 배포 단계는 20:11:31~20:11:58 약 27초이며 전체 CI 시간과 구분한다. CloudWatch→SNS 실제 장애 알림 및 비교 실험은 아직 미검증이다.
+
+## 이전 확인 — 백엔드 HTTPS 배포 완료
 
 Argo CD chart 10.14.0 / app v3.6.3 설치를 완료했다. v3.6.3은 기존 v3.6.1 이후 보안 수정 7건을 포함한다([공식 릴리스](https://github.com/argoproj/argo-cd/releases/tag/v3.6.3)). 관리 UI는 ClusterIP이며 외부 ALB를 추가하지 않았다. Helm/Kustomize 관련 테스트 6개가 통과했다.
 
