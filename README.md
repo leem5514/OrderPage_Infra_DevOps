@@ -6,7 +6,7 @@
 
 > **현재: Budget/SNS 적용·구독 승인 완료, 인프라 부분 생성 · 2026-12-02 기준**
 >
-> SNS 정책 호환성 오류를 수정하고 비용 알림을 구성했습니다. 이어진 최초 EKS 단계는 EIP 속성 조회 권한 부족으로 중단됐습니다. VPC·EIP 등 일부 자원은 실제 생성됐고, EKS·NAT·워커는 아직 없습니다. [진행 상태](docs/restart/project-process.md)에서 오류·복구 순서·정리 시한을 확인하세요.
+> SNS 정책 호환성 오류를 수정하고 비용 알림을 구성했습니다. EIP 조회 권한을 보완한 뒤 NAT까지 생성됐으나 S3 Endpoint의 prefix list 조회 권한 부족으로 중단됐습니다. NAT·EIP는 과금 중이며 EKS·워커는 아직 없습니다. [진행 상태](docs/restart/project-process.md)에서 오류·복구 순서·정리 시한을 확인하세요.
 >
 > **[문서 지도](docs/restart/README.md) · [현재 진행 상태](docs/restart/project-process.md) · [비용 예측](docs/restart/costs.md) · [통합 점검표](docs/restart/checks.md)**
 
@@ -139,7 +139,7 @@ VPC는 2개 AZ를 사용하지만 NAT는 1개이고, RDS·Redis·MQ는 단일 �
 | 앱·기반·CI/CD·관측 코드 | main 반영 완료 | 코드 및 로컬 검사 완료. 실제 AWS/Jenkins/Vercel 연동과는 구분 |
 | 보안·비용 재검토 | 로컬 검사·권한 연결 완료 | 공개 배포 전 실제 계정·이미지·접근 경로 확인 필요 |
 | 계정 연결·상태 저장소 | IAM/Role 인증 및 S3 bootstrap 적용 완료 | 버킷 1개와 설정 6개 생성, AWS 조회 검증, 후속 plan 변경 없음 |
-| 서비스 인프라·최초 배포 | 일부 생성, 조회 권한 보완 중 | Budget/SNS와 VPC·EIP 일부 생성. EKS·NAT·워커는 아직 없음 |
+| 서비스 인프라·최초 배포 | 일부 생성, 조회 권한 보완 중 | Budget/SNS와 VPC·NAT·EIP 생성. S3 Endpoint 조회 복구 대기, EKS·워커 없음 |
 | 관측 연결·비교 실험 | 미실행 | SNS 수신 확인, Prometheus Targets, 기준값 확보 후 E01~E05 실행 |
 | 결과·비용·종료 확인 | 미실행 | 원본과 비교표 보관, 비용 조회, 잔여 자원 확인 |
 

@@ -1,6 +1,6 @@
 {
   "date": "2026-12-02",
-  "status": "partial-apply-awaiting-eip-read-permission",
+  "status": "partial-apply-awaiting-prefix-list-read-permission",
   "budgetSns": {
     "date": "2026-12-02",
     "topicExists": true,
@@ -25,12 +25,13 @@
   },
   "eksAttempt": {
     "completed": false,
-    "errorAction": "ec2:DescribeAddressesAttribute",
-    "createdVpcResources": 10,
+    "errorAction": "ec2:DescribePrefixLists",
+    "createdVpcResources": 15,
     "eksCreated": false,
-    "natCreated": false,
+    "natCreated": true,
     "workersCreated": false,
-    "eipAllocated": true
+    "eipAllocated": true,
+    "s3EndpointTainted": true
   },
   "eipRecovery": {
     "date": "2026-12-02",
@@ -39,7 +40,8 @@
     "domainIsVpc": true,
     "projectTagsMatch": true,
     "unassociated": true,
-    "tainted": true
+    "tainted": false,
+    "observationStage": "Before NAT creation; allocation checked, then untainted"
   },
   "runtime": {
     "automaticShutdown": false,
@@ -51,11 +53,13 @@
   },
   "tests": {
     "terraformMonitoringMockPassed": 5,
-    "nodeIamPassed": 22
+    "nodeIamPassed": 22,
+    "prefixReadPolicyTestsPassed": 10
   },
   "limitations": [
     "Subscription confirmation is not a cost-threshold delivery test.",
-    "A partial apply creates real resources and ongoing IPv4 charges.",
+    "A partial apply creates real resources; NAT and public IPv4 charges are ongoing.",
     "Read permission update and recovery plan are still required; no full service deployment."
-  ]
+  ],
+  "prefixReadPolicyValidationFindings": 0
 }

@@ -22,6 +22,15 @@ test('EIP 생성 후 provider의 속성 조회를 서울 리전에서만 허용'
   assert.ok(!array(statement.Action).some(a=>a==='ec2:*'||a==='ec2:Describe*'));
 });
 
+test('S3 Gateway Endpoint의 prefix list 조회는 서울 리전으로 제한',()=>{
+  // AWS provider 5.100.0의 VPC endpoint Read가 서비스 이름으로 prefix list를 조회한다.
+  const statement=allows('plan-read').find(s=>array(s.Action).includes('ec2:DescribePrefixLists'));
+  assert.ok(statement);
+  assert.equal(statement.Resource,'*');
+  assert.deepEqual(statement.Condition,{StringEquals:{'aws:RequestedRegion':'ap-northeast-2'}});
+  assert.ok(!array(statement.Action).some(a=>a.includes('*')));
+});
+
 test('신뢰 대상과 사용자가 전환할 Role을 각각 하나로 한정',()=>{
   assert.equal(policy('trust').Statement.length,1);
   const trust=policy('trust').Statement[0];

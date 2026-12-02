@@ -8,7 +8,7 @@ AWS 임시 로그인과 배포 Role을 재확인했다. 통합 정책 13개는 �
 
 Budget/SNS만 포함한 4개 target plan을 적용하다 SNS topic 정책의 SNS:*가 실제 API에서 거부됐다. 공식 지원 Action 11개를 열거해 HTTP 거부와 CloudWatch/Budget의 계정·source 제한을 유지했다. 새 plan은 기존 topic을 유지하고 나머지 3개만 생성했으며 적용 성공, Budget $45·80/100% ACTUAL 알림과 이메일 구독 승인 1개를 AWS 조회로 확인했다. 비용 초과 알림 자체의 전달 시험은 아직 하지 않았다.
 
-이후 최초 EKS 19개 plan을 적용하던 중 provider가 EIP 속성을 읽는 ec2:DescribeAddressesAttribute에서 AccessDenied가 발생했다. VPC 자원 10개(EIP 포함)가 state에 남았고 EKS·NAT·워커는 아직 생성되지 않았다. EIP의 할당 ID·IP·태그·미연결 상태는 정상이고, 조회 실패 때문에 tainted로 표시됐다. 필요한 조회 Action 하나만 서울 메타데이터 정책에 추가한 수정본은 AWS ValidatePolicy findings 0건이다. 콘솔에서 기존 OrderPageServicePlanRead 수정 후 실제 조회와 복구 plan을 확인한다.
+EIP 속성 조회 권한 수정과 실제 할당 확인 후 EIP의 tainted 표시를 해제했다. 재검토한 복구 plan(생성 9개·변경/삭제 0)을 적용해 NAT와 private 라우팅을 생성했지만, S3 Gateway Endpoint 생성 후 ec2:DescribePrefixLists 조회 권한 누락으로 중단됐다. 현재 state에는 VPC 자원 15개가 있으며 S3 Endpoint 1개만 tainted다. EKS·워커는 아직 생성되지 않았다. OrderPageServicePlanRead에 해당 조회 Action 하나만 추가한 수정본은 AWS ValidatePolicy findings 0건이며 서울 제한을 유지한다. 콘솔 수정 후 실제 Endpoint 상태를 확인하고 새 복구 plan을 검토해야 한다. provider 5.100.0의 Endpoint·EKS·IAM Role·로그 그룹 주요 Read 경로를 확인했으나 전체 배포 성공을 보장하는 검증은 아니다.
 
 [실제 적용 근거](security-evidence/deployment-bootstrap-2026-12-02.json). SNS mock 검사 5개, IAM·정책 통합 회귀 검사 22개가 통과했다. 이 실패는 plan/모의 검사 통과가 실제 provider API 호출 성공을 보장하지 않음을 보여 준다.
 
