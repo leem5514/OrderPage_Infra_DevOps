@@ -2,7 +2,11 @@
 
 > **문서 용도:** 앱·비밀정보·IAM·Terraform 점검을 한곳에서 읽습니다. 기준일: 2026-12-02, 11월 27일 준비 검사와 12월 2일 실제 적용 결과를 구분합니다. 아래 숫자는 기록 당시 검사 결과이며 이번 문서 정리에서 앱 전체를 다시 검사했다는 뜻이 아닙니다. [문서 지도](README.md)
 
-## 최신 확인 — 모니터링 실제 설치 (2026-12-02)
+## 최신 확인 — RDS 알람 복구와 메일 수신 (2026-12-02)
+
+RDS 알람 3개가 DB 내부 리소스 ID를 DBInstanceIdentifier로 사용해 INSUFFICIENT_DATA에 머물렀다. RDS 모듈의 identifier 출력을 사용하도록 수정했다. 실제 plan은 기존 RDS 알람 3개와 대시보드 1개 수정만 포함했으며 생성·삭제는 없었다. 적용 후 3개 모두 OK로 회복했고 최근 15분 CPU 지표 14개를 확인했다. 사용자가 SNS의 OK 복구 이메일 수신을 확인했다. 이는 실제 장애 발생·감지 실험 결과가 아니다. ALB 알람 3개 연결과 장애 실험은 아직 남아 있다.
+
+## 모니터링 실제 설치 (2026-12-02)
 
 Metrics Server chart 3.14.0/app 0.9.0과 kube-prometheus-stack 92.7.0을 기존 EKS 두 노드에 설치했다. Grafana 13.2.4, Prometheus 3.15.0이며 새 EC2·LoadBalancer·PVC는 만들지 않았다. 관측 Pod 6개 모두 Running/Ready, 재시작 0회다. Metrics API에서 노드와 백엔드 CPU/메모리를 실제 조회했다.
 

@@ -1,4 +1,8 @@
 mock_provider "aws" {
+  mock_resource "aws_db_instance" {
+    defaults = { id = "db-MOCKRESOURCEID" }
+    override_during = plan
+  }
   mock_data "aws_caller_identity" { defaults = { account_id = "123456789012" } }
   mock_data "aws_region" { defaults = { name = "ap-northeast-2" } }
   mock_data "aws_partition" { defaults = { partition = "aws" } }
@@ -20,6 +24,10 @@ run "root_monitoring_enabled_before_alb_creation" {
     rabbitmq_admin_password      = "MockOnlyMqPassword1234567890123456"
     enable_operations_monitoring = true
     operations_email             = "alerts@unit.invalid"
+  }
+  assert {
+    condition     = module.mariadb.identifier == "orderpage-dev-mariadb" && module.mariadb.identifier != module.mariadb.instance_id
+    error_message = "CloudWatch에는 provider 내부 리소스 ID가 아닌 DB identifier를 전달해야 합니다."
   }
   assert {
     condition     = length(output.operations_monitoring.alarm_names) == 6 && !output.operations_monitoring.alb_connected

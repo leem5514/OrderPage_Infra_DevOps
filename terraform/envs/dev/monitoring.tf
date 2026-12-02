@@ -24,7 +24,7 @@ module "operations_monitoring" {
   source             = "../../modules/operations-monitoring"
   name               = "${var.project_name}-${var.environment}"
   notification_email = var.operations_email
-  rds_identifier     = module.mariadb.instance_id
+  rds_identifier     = module.mariadb.identifier
   redis_cluster_id   = module.redis.monitoring_cluster_id
   mq_broker_name     = module.rabbitmq.broker_name
   jenkins            = var.enable_jenkins ? { instance_id = module.jenkins[0].instance_id } : null
