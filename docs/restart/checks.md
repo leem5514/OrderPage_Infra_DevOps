@@ -2,7 +2,10 @@
 
 > **문서 용도:** 앱·비밀정보·IAM·Terraform 점검을 한곳에서 읽습니다. 기준일: 2026-12-02, 11월 27일 준비 검사와 12월 2일 실제 적용 결과를 구분합니다. 아래 숫자는 기록 당시 검사 결과이며 이번 문서 정리에서 앱 전체를 다시 검사했다는 뜻이 아닙니다. [문서 지도](README.md)
 
-## 최신 확인 — ALB 알람 연결 (2026-12-02)
+## 최신 확인 — 저율 부하 도구 교정 (2026-12-02)
+
+기준 부하 첫 시도에서 K6_DURATION이 k6 자체 환경 설정으로 해석되어 실행 시나리오를 덮어썼다. 약 11초 후 중단했으며 이 실행은 비교 결과에서 제외한다. 충돌하지 않는 ORDERPAGE_RATE/ORDERPAGE_DURATION으로 바꿔 1분 2 RPS 검증을 재실행했다. 결과: 121회 요청, HTTP 실패 0, HTTP 200 체크 121/121, 응답시간 p95 19.05ms, dropped iterations 0. 원본은 Git 제외 .local/experiments/deployment/baseline에 저장했다. 이 값은 짧은 도구 검증 결과이며 E01 Recreate/RollingUpdate 비교 결과가 아니다.
+## ALB 알람 연결 (2026-12-02)
 
 기존 Ingress와 TargetGroupBinding을 CloudWatch 지표 차원과 대조한 뒤, 실제 ALB·대상 그룹 suffix를 Git에서 제외된 개인 tfvars에 설정했다. Terraform plan은 ALB 경보 3개 생성과 기존 대시보드 1개 수정만 포함했고 그대로 적용했다. 서버·DB·ALB 자체 변경은 없다. 정상 대상 수 부족(<1), ALB 자체 5xx, Target 5xx(각 1분 합계 5건 이상, 3개 구간 중 2개)를 분리하고 SNS 연결과 ActionsEnabled를 확인했다. 최근 10분 HealthyHostCount 데이터 10개, 최신 Minimum=2를 확인했다. 첫 평가 후 ALB 알람 3개 모두 OK를 확인했다. 5xx 두 알람은 오류 지표 미발행 구간을 notBreaching으로 평가한 결과이며, 장애 감지 검증과 구분한다. 기존 모니터링 mock 테스트 5개 통과. 실제 장애 유발·감지 시간 측정은 후속이다.
 
@@ -223,4 +226,3 @@ Terraform HCL·배포 스크립트·정책·앱 동작은 변경하지 않았습
 - [service-plan-2026-11-27](https://github.com/leem5514/OrderPage_Infra_DevOps/blob/0676378d1fb7b1f125172a9dd3a88c2c47c94108/docs/restart/service-plan-2026-11-27.md)
 - [bootstrap-plan-2026-11-27](https://github.com/leem5514/OrderPage_Infra_DevOps/blob/0676378d1fb7b1f125172a9dd3a88c2c47c94108/docs/restart/bootstrap-plan-2026-11-27.md)
 - [bootstrap-apply-2026-11-27](https://github.com/leem5514/OrderPage_Infra_DevOps/blob/0676378d1fb7b1f125172a9dd3a88c2c47c94108/docs/restart/bootstrap-apply-2026-11-27.md)
-
