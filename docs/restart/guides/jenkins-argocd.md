@@ -3,6 +3,8 @@
 > **문서 용도:** EC2 Jenkins 빌드와 ECR·Argo CD 배포 흐름.
 > **읽는 기준:** 구현 이유와 당시 검증·설정 순서를 보존한 문서입니다. 본문의 날짜·완료/미완료는 작성 당시 기준이며, 현재 상태는 [통합 점검표](../checks.md), 비용은 [비용·운영 계획](../costs.md)을 우선합니다. [문서 지도](../README.md)
 
+현재 운영 변경: 실제 환경은 비공개 OrderPage_Env_DevOps로 분리했고 Argo CD 최초 인계를 완료했다. 아래 공개 Infra 배포 PR 절차는 이전 설계이며 Jenkins 전환 전 CREATE_DEPLOYMENT_PR=false를 유지한다. 최신 상태는 통합 점검표를 따른다.
+
 기준일: 2026-11-08 KST. 이전 HTTPS 커밋 03e167c 위에서 작업했다.
 사용자는 Jenkins 실행 위치로 **AWS EC2**를 선택했다. 로컬 PC 상시 가동에 의존하지 않는다.
 
@@ -31,7 +33,7 @@ BE main 변경 → Jenkins polling → Java 21 테스트 → 기존 Dockerfile �
 | scripts/ci-backend.sh | main SHA 확인, Java 21 테스트, Docker/ECR, 단계별 시각 |
 | scripts/gitops-release.mjs | 로컬 실제 설정을 GitOps에 최초 승격, digest 변경 검증 |
 | scripts/create-release-pr.mjs | release 브랜치 push + 한국어 PR 생성 |
-| argocd/values.dev.yaml | 공식 chart 10.14.0 / app v3.6.1의 단기 비HA 설정 |
+| argocd/values.dev.yaml | 공식 chart 10.14.0 / app v3.6.3 보안 패치의 단기 비HA 설정 |
 | argocd/project.yaml | 저장소·대상 namespace·리소스 종류 제한 |
 | argocd/application.yaml | main/gitops/environments/dev 추적. 초기 자동 동기화 OFF |
 

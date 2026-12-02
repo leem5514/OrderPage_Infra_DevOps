@@ -4,6 +4,12 @@
 
 ## 최신 확인 — 백엔드 HTTPS 배포 완료
 
+Argo CD chart 10.14.0 / app v3.6.3 설치를 완료했다. v3.6.3은 기존 v3.6.1 이후 보안 수정 7건을 포함한다([공식 릴리스](https://github.com/argoproj/argo-cd/releases/tag/v3.6.3)). 관리 UI는 ClusterIP이며 외부 ALB를 추가하지 않았다. Helm/Kustomize 관련 테스트 6개가 통과했다.
+
+사용자 선택에 따라 실제 환경은 비공개 OrderPage_Env_DevOps 저장소로 분리했다. API로 Private 상태를 확인했고 비밀번호·JWT·이메일 미포함 검사를 통과한 13개 파일을 최초 커밋했다. 관리자 이메일은 orderpage-backend-runtime Secret으로 분리했다. Argo CD는 해당 저장소의 읽기 전용 deploy key만 사용하며 로컬 개인키 백업은 DPAPI 암호화했다. 공개 저장소에 실제 AWS 식별자나 내부 주소를 승격하지 않았다.
+
+비공개 main의 최초 커밋으로 삭제 없이 수동 sync를 실행해 최종 Synced/Healthy/Succeeded와 HTTPS 상품 API 200을 확인했다. Secret 참조 변경으로 롤링 갱신되며 기존 이미지와 ALB는 유지한다. 자동 동기화는 아직 OFF다. Jenkins의 기존 공개 Infra PR 경로를 비공개 환경 PR 경로로 전환하는 후속 작업이 필요하며 그전에는 CREATE_DEPLOYMENT_PR=false를 유지한다.
+
 2026-12-02 ALB/Service/Ingress를 적용하고 TargetGroupBinding 생성 후 백엔드 Deployment를 적용했다. Jenkins #3에서 생성한 ECR digest를 고정했으며 Pod 2개 모두 ALB readiness gate가 주입됐다. 최종 Deployment는 desired/ready/available 모두 2이고 재시작 0회다. 초기 서버 포트가 열리기 전 startup probe 경고는 있었지만 최종 rollout은 성공했다.
 
 Route 53 API 별칭 등록 후 일반 DNS 경로로 https://api-devops.auctionbid.shop/product/list HTTP 200, /actuator/health HTTP 404를 확인했다. ALB 직접 연결에서도 정상 TLS 검증과 HTTP→HTTPS 301을 확인했다. 백엔드 2개 시작 및 MQ 연결 생성 로그를 확인했고 최근 Pod 로그 각 200줄에서 ERROR는 0건이다. 이는 전체 주문 처리·Redis 인증·S3 업로드·무중단 성공을 증명하지 않으며 해당 기능 검증은 후속으로 남는다.

@@ -59,7 +59,7 @@ test('최초 승격은 실제 로컬 Kustomize 결과만 복사하고 Secret/kub
 test('Argo 프로젝트는 지정 저장소/namespace만 허용하고 최초 자동 배포는 꺼짐',()=>{
   const project=YAML.parse(fs.readFileSync(path.join(repoRoot,'argocd/project.yaml'),'utf8'));
   const app=YAML.parse(fs.readFileSync(path.join(repoRoot,'argocd/application.yaml'),'utf8'));
-  assert.deepEqual(project.spec.sourceRepos,['https://github.com/leem5514/OrderPage_Infra_DevOps.git']);
+  assert.deepEqual(project.spec.sourceRepos,['ssh://git@github.com/leem5514/OrderPage_Env_DevOps.git']);
   assert.equal(project.spec.destinations[0].namespace,'orderpage');
   assert.ok(!project.spec.namespaceResourceWhitelist.some(r=>['Secret','Role','RoleBinding','*'].includes(r.kind)));
   assert.equal(app.spec.source.targetRevision,'main');
@@ -76,5 +76,5 @@ test('공식 Argo Helm chart는 내부 서비스와 제한된 비HA 구성으로
   const workloads=docs.filter(d=>['Deployment','StatefulSet'].includes(d.kind));
   assert.ok(!workloads.some(d=>/dex|notifications/.test(d.metadata.name)));
   assert.equal(workloads.find(d=>/applicationset/.test(d.metadata.name)).spec.replicas,0);
-  assert.ok(workloads.some(d=>d.metadata.name==='argocd-repo-server' && d.spec.template.spec.containers[0].image.endsWith(':v3.6.1')));
+  assert.ok(workloads.some(d=>d.metadata.name==='argocd-repo-server' && d.spec.template.spec.containers[0].image.endsWith(':v3.6.3')));
 });
