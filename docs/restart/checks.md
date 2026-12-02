@@ -4,6 +4,8 @@
 
 ## 최신 확인 — 첫 CI 성공과 MQ 접속 정보 수정
 
+후속 진행: PR #34를 병합하고 MQ 출력 전용 저장 plan을 적용했다. AWS 리소스 생성·수정·삭제 없이 상태 출력만 바로잡았다. 별도 EKS 운영 프로필로 ALB Controller chart 3.6.2를 설치했고 Helm 완료·rollout 성공 및 Controller Pod 2개 Running/Ready를 확인했다. Ingress/ALB/앱은 아직 생성하지 않았다. 최종 ACM 상태는 여전히 PENDING_VALIDATION이며 다음은 앱 전용 DB/MQ 계정과 Secret 준비다.
+
 2026-12-02 Jenkins 관리자 설정과 전용 ec2-agent 연결 후 빌드 #3이 성공했다. Java 21 테스트, Docker 이미지 생성, ECR 업로드까지 완료했으며 GitOps PR 단계는 최초 이미지 준비 설정에 따라 건너뛰었다. 제공된 로그 기준 전체 약 5분 19초이며 최초 다운로드가 포함된 단일 측정이다. 중단된 이전 빌드는 성능 비교 표본에 포함하지 않는다.
 
 - EC2에서 ECR digest를 재조회해 빌드 결과와 일치함을 확인했다. Docker 인증 설정 1개를 검사했고 남은 auths 항목은 없었다. 키·암호를 출력하지 않았다.
