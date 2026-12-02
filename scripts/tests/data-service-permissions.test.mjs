@@ -102,6 +102,13 @@ test('RDS MariaDB 10.11에서 거부된 이전 slow query 파라미터 이름을
     assert.equal(reviewDataServicePlan(p,version).passed,false,legacy);
   }
 });
+test('RabbitMQ refresh의 빈 user는 no-op에만 허용하고 신규/변경은 거부한다',()=>{
+  const p=fixture();const broker=p.resource_changes.find(r=>r.type==='aws_mq_broker');
+  broker.change.after.user=[];broker.change.after_sensitive.user=true;
+  for(const action of ['create','update']){broker.change.actions=[action];assert.equal(reviewDataServicePlan(p,version).passed,false);}
+  broker.change.actions=['no-op'];assert.equal(reviewDataServicePlan(p,version).passed,true);
+  broker.change.after_sensitive.user=false;assert.equal(reviewDataServicePlan(p,version).passed,false);
+});
 test('부분 요청 연산자는 누락·대소문자·잘못된 숫자와 무거운 값을 구분한다',()=>{
   assert.equal(run('elasticache:ModifyReplicationGroup',redis,{'elasticache:CacheNodeType':'CACHE.T4G.MICRO'}),'allowed');
   for(const v of [true,'NaN','',100])assert.equal(run('rds:ModifyDBInstance',db,{'rds:StorageSize':v}),'implicitDeny');

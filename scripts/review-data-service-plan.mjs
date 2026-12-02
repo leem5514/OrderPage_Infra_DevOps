@@ -37,7 +37,11 @@ export function reviewDataServicePlan(plan,rdsVersion) {
   const sensitive=t=>ofType(t)[0]?.change?.after_sensitive||{};
   const present=v=>typeof v==='string'&&v.length>=32;
   check('database-and-redis-secrets-marked-sensitive',present(db.password)&&sensitive('aws_db_instance').password===true&&present(cache.auth_token)&&sensitive('aws_elasticache_replication_group').auth_token===true);
-  check('broker-secret-marked-sensitive',mq.user?.length===1&&mq.user[0].username==='orderadmin'&&present(mq.user[0].password)&&(sensitive('aws_mq_broker').user===true||sensitive('aws_mq_broker').user?.[0]?.password===true));
+  // RabbitMQ는 사용자 관리 API가 없어 refresh 후 user가 비어 있을 수 있다.
+  // 신규 생성/변경에는 기존 비밀 검증을 유지하고 no-op만 따로 판정한다.
+  const brokerNoOp=JSON.stringify(ofType('aws_mq_broker')[0]?.change?.actions)==='["no-op"]';
+  const rabbitUsersNotReturned=brokerNoOp&&mq.engine_type==='RabbitMQ'&&mq.user?.length===0&&sensitive('aws_mq_broker').user===true;
+  check('broker-secret-marked-sensitive',rabbitUsersNotReturned||(mq.user?.length===1&&mq.user[0].username==='orderadmin'&&present(mq.user[0].password)&&(sensitive('aws_mq_broker').user===true||sensitive('aws_mq_broker').user?.[0]?.password===true)));
   return {resourceCount:selected.length,checks,passed:checks.every(c=>c.passed),readyForApply:false,
     unresolved:['Subnet/SG IDs and exact private-network connections require final plan/state review.','Logging delivery permissions and effective AWS authorization remain unverified.','Versions, regional availability, prices and runtime budget must be checked before apply.'],
     limitations:['Known settings only; not an apply gate or spending cap.','Lab cleanup settings intentionally discard test data; production data needs a separate backup decision.','RabbitMQ users are not fully reconciled by this Terraform provider.']};

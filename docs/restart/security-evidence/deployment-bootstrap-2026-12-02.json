@@ -1,6 +1,6 @@
 {
   "date": "2026-12-02",
-  "status": "full-apply-partial-awaiting-authorization-diagnostics",
+  "status": "recovery-plan-reviewed-awaiting-bound-recovery-policy",
   "budgetSns": {
     "date": "2026-12-02",
     "topicExists": true,
@@ -163,5 +163,23 @@
       "log_slow_query",
       "log_slow_query_time"
     ]
+  },
+  "recovery": {
+    "applied": false,
+    "policyValidationFindings": 0,
+    "eksDecodedImplicitDeny": true,
+    "eksCandidateSimulation": "allowed",
+    "redisCauseConfirmed": false,
+    "redisCandidate": "Permit omitted MultiAZ=false; retain all other create restrictions",
+    "parameterGroupUntaintedAfterLiveVerification": true,
+    "planCounts": {
+      "create": 14,
+      "update": 1,
+      "unchanged": 60,
+      "delete": 0
+    },
+    "planChecksPassed": 98,
+    "testsPassed": 16,
+    "diagnosticPolicyRemovalPending": true
   }
 }

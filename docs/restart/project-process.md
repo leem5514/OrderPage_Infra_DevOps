@@ -2,6 +2,18 @@
 
 > **문서 용도:** 프로젝트의 현재 위치와 다음 순서를 한곳에서 확인합니다. 과거 단계별 문서를 전부 읽을 필요는 없습니다. 기준일: 2026-12-02 KST. [문서 지도](README.md)
 
+## 권한 진단 결과와 복구 준비
+
+임시 진단 권한으로 EKS 거부 메시지를 해독했다. 거부 대상은 배포 Role의 ec2:RunInstances이며, instance/*에 대한 Allow가 없었다. 기존 Jenkins 전용 권한에는 Jenkins 이름/profile 조건이 있어 EKS 사전 검사에 사용할 수 없다. 실제 Launch Template·private subnet 두 개·cluster SG와 m6i.large·IMDSv2·암호화 gp3 20GiB로 제한한 별도 복구 정책을 준비했다. 실제 실패 context에 후보 정책을 추가한 AWS IAM 시뮬레이션은 allowed이며 누락 context는 없다. 실제 생성 성공이나 모든 보조 자원 권한까지 증명하는 것은 아니다.
+
+Redis CloudTrail 오류에는 requestParameters가 없어 단일 실패 조건을 확정할 수 없었다. 공식 provider 5.100.0은 MultiAZ=false를 GetOk로 걸러 요청에서 생략한다. 복구 정책은 이 키만 BoolIfExists=false로 처리하며 true는 거부한다. TLS·Auth·저장 암호화·micro·엔진·백업 조건은 유지한다. 실제 재시도로 원인을 추가 확인해야 한다.
+
+정책은 scripts/prepare-deployment-recovery-permissions.mjs로 생성하며 실제 식별자가 들어간 결과는 .local/deployment-recovery-20261202/OrderPageDeploymentRecovery.json에만 저장했다. AWS ValidatePolicy findings 0건, 관련 회귀 검사 16개 통과다. 관리자가 새 정책을 orderpage-terraform-deploy Role에 연결하는 단계가 남아 있다. 진단 정책은 재시도 확인 후 제거한다.
+
+RDS Parameter Group의 실제 이름·family·프로젝트 태그를 확인한 뒤 tainted만 해제했다. 최신 복구 plan은 생성 14개·유지 60개·Parameter Group 수정 1개·삭제/교체 0개이며 98개 검토 항목을 통과했다. 아직 적용하지 않았다. RabbitMQ는 AWS가 user 정보를 반환하지 않아 no-op의 빈 user만 예외로 검토한다. 신규 생성/수정 시 비밀값 검사는 유지하며 실제 로그인 검증은 별도로 남긴다.
+
+근거: [EKS Launch Template 실행 권한](https://docs.aws.amazon.com/eks/latest/userguide/launch-templates.html), [사용 중인 provider의 Redis 요청 생성](https://github.com/hashicorp/terraform-provider-aws/blob/v5.100.0/internal/service/elasticache/replication_group.go), [RabbitMQ 사용자 조회 제한](https://github.com/hashicorp/terraform-provider-aws/blob/v5.100.0/website/docs/r/mq_broker.html.markdown).
+
 ## 전체 인프라 적용 결과 — 부분 완료, 권한 진단 대기
 
 검토한 생성 52개·유지 23개 plan을 실제 적용했으나 3개 오류로 중단됐다. state에는 총 61개 managed 자원이 있으며 RDS Parameter Group 1개가 tainted다. Amazon MQ는 생성 완료, Jenkins EC2는 running·공인 IP 없음·IMDSv2 필수를 확인했다. OIDC, 운영자 access entry, ECR, 상품 이미지 S3 및 관련 Role도 생성됐다. 워커·Redis·RDS 인스턴스와 앱은 아직 없다. ACM은 인증서 자원 생성과 DNS 검증 완료를 구분해야 한다.
