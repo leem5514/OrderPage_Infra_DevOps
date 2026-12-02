@@ -1,6 +1,6 @@
 {
   "date": "2026-12-02",
-  "status": "partial-apply-awaiting-prefix-list-read-permission",
+  "status": "initial-eks-active-awaiting-oidc-policy-binding",
   "budgetSns": {
     "date": "2026-12-02",
     "topicExists": true,
@@ -24,14 +24,14 @@
     "fix": "Explicit supported SNS topic actions; HTTP deny and source restrictions retained"
   },
   "eksAttempt": {
-    "completed": false,
-    "errorAction": "ec2:DescribePrefixLists",
+    "completed": true,
+    "errorAction": null,
     "createdVpcResources": 15,
-    "eksCreated": false,
+    "eksCreated": true,
     "natCreated": true,
     "workersCreated": false,
     "eipAllocated": true,
-    "s3EndpointTainted": true
+    "s3EndpointTainted": false
   },
   "eipRecovery": {
     "date": "2026-12-02",
@@ -54,12 +54,39 @@
   "tests": {
     "terraformMonitoringMockPassed": 5,
     "nodeIamPassed": 22,
-    "prefixReadPolicyTestsPassed": 10
+    "prefixReadPolicyTestsPassed": 10,
+    "iamAndDelegationPassed": 37
   },
   "limitations": [
     "Subscription confirmation is not a cost-threshold delivery test.",
-    "A partial apply creates real resources; NAT and public IPv4 charges are ongoing.",
-    "Read permission update and recovery plan are still required; no full service deployment."
+    "EKS control plane, NAT and public IPv4 charges are ongoing.",
+    "OIDC policy binding, full infrastructure and workload deployment remain incomplete."
   ],
-  "prefixReadPolicyValidationFindings": 0
+  "prefixReadPolicyValidationFindings": 0,
+  "eksLiveChecks": {
+    "active": true,
+    "version": true,
+    "standardSupport": true,
+    "privateEndpoint": true,
+    "publicCidrsMatch": true,
+    "apiAuth": true,
+    "creatorAccessEntryAbsent": true,
+    "logTypes": true,
+    "threeDayLogs": true
+  },
+  "finalRecoveryPlan": {
+    "create": 4,
+    "unchanged": 15,
+    "update": 0,
+    "delete": 0,
+    "checksPassed": 18
+  },
+  "oidcBindingReview": {
+    "applied": false,
+    "existingPolicyToEdit": "OrderPageDeployBundle10",
+    "newPolicy": "OrderPageDeployBundle14",
+    "otherBundlesUnchanged": 12,
+    "awsValidationFindings": 0,
+    "order": "attach-new-bound-policy-before-removing-old-unbound-deny"
+  }
 }

@@ -2,17 +2,20 @@
 
 > **문서 용도:** 앱·비밀정보·IAM·Terraform 점검을 한곳에서 읽습니다. 기준일: 2026-12-02, 11월 27일 준비 검사와 12월 2일 실제 적용 결과를 구분합니다. 아래 숫자는 기록 당시 검사 결과이며 이번 문서 정리에서 앱 전체를 다시 검사했다는 뜻이 아닙니다. [문서 지도](README.md)
 
-## 2026-12-02 실제 적용 — 비용 알림 완료, EIP 조회 권한 보완 대기
+## 2026-12-02 실제 적용 — 비용 알림·최초 EKS 생성 완료
 
 AWS 임시 로그인과 배포 Role을 재확인했다. 통합 정책 13개는 기존 검토본과 일치하고, 운영 IP 제한도 일치했다. Kubernetes 1.35의 서울 표준 지원 상태를 실제 조회했다.
 
 Budget/SNS만 포함한 4개 target plan을 적용하다 SNS topic 정책의 SNS:*가 실제 API에서 거부됐다. 공식 지원 Action 11개를 열거해 HTTP 거부와 CloudWatch/Budget의 계정·source 제한을 유지했다. 새 plan은 기존 topic을 유지하고 나머지 3개만 생성했으며 적용 성공, Budget $45·80/100% ACTUAL 알림과 이메일 구독 승인 1개를 AWS 조회로 확인했다. 비용 초과 알림 자체의 전달 시험은 아직 하지 않았다.
 
-EIP 속성 조회 권한 수정과 실제 할당 확인 후 EIP의 tainted 표시를 해제했다. 재검토한 복구 plan(생성 9개·변경/삭제 0)을 적용해 NAT와 private 라우팅을 생성했지만, S3 Gateway Endpoint 생성 후 ec2:DescribePrefixLists 조회 권한 누락으로 중단됐다. 현재 state에는 VPC 자원 15개가 있으며 S3 Endpoint 1개만 tainted다. EKS·워커는 아직 생성되지 않았다. OrderPageServicePlanRead에 해당 조회 Action 하나만 추가한 수정본은 AWS ValidatePolicy findings 0건이며 서울 제한을 유지한다. 콘솔 수정 후 실제 Endpoint 상태를 확인하고 새 복구 plan을 검토해야 한다. provider 5.100.0의 Endpoint·EKS·IAM Role·로그 그룹 주요 Read 경로를 확인했으나 전체 배포 성공을 보장하는 검증은 아니다.
+ec2:DescribeAddressesAttribute와 ec2:DescribePrefixLists 권한을 서울 리전 범위로 보완했다. 실제 EIP·S3 Gateway Endpoint의 정상 상태를 확인한 후 실패 표시(tainted)를 해제해 재생성을 피했다. 마지막 복구 plan은 EKS 관련 4개 생성·VPC 자원 15개 유지·수정/삭제 0개였으며 검토 18개를 통과했다. 적용은 완료됐고 EKS 1.35 ACTIVE를 확인했다. 실제 설정에서 표준 지원, private endpoint, public 접근 IP 제한, API 인증, 생성자 관리자 권한 비활성화, api/audit/authenticator 로그와 3일 보관을 확인했다. 워커·Jenkins·데이터 서비스·앱은 아직 배포하지 않았다. 다음 단계는 실제 OIDC에 묶은 IAM 정책 검토·반영과 전체 인프라 plan 검토다.
+
+
+OIDC 정책 반영은 아직 하지 않았다. 전체 재패킹은 정책 14개가 바뀌므로, 기존 Bundle10의 미연결 OIDC 거부 문장 1개를 제거하고 신규 Bundle14에 실제 issuer 한 개에 대한 허용 2문장·그 외 issuer 거부 1문장을 배치하는 최소안을 준비했다. 다른 12개 bundle 문장은 그대로다. 두 파일은 AWS ValidatePolicy findings 0건이다. 먼저 신규 Bundle14를 생성해 Terraform 배포 Role에 연결한 뒤 Bundle10을 수정한다. 이 순서에서는 기존 전면 거부가 마지막까지 남아 과도한 허용 공백이 생기지 않는다. 계정별 JSON은 Git에서 제외한 .local/iam-oidc-minimal-20261202에만 있다. 다른 전체 재패킹 후보 폴더의 동명 파일과 혼용하지 않는다.
 
 [실제 적용 근거](security-evidence/deployment-bootstrap-2026-12-02.json). SNS mock 검사 5개, IAM·정책 통합 회귀 검사 22개가 통과했다. 이 실패는 plan/모의 검사 통과가 실제 provider API 호출 성공을 보장하지 않음을 보여 준다.
 
-정리 완료 시한은 보수적으로 첫 Budget apply(12월 2일 13:46 KST)부터 계산해 **12월 4일 13:46 KST**다. 40시간 시점인 12월 4일 05:46부터는 새 실험을 멈추고 정리를 진행한다. 자동 종료는 없다. 실제 EIP가 남아 있어 서비스가 미완성이어도 비용이 완전히 0은 아니다.
+정리 완료 시한은 보수적으로 첫 Budget apply(12월 2일 13:46 KST)부터 계산해 **12월 4일 13:46 KST**다. 40시간 시점인 12월 4일 05:46부터는 새 실험을 멈추고 정리를 진행한다. 자동 종료는 없다. EKS 제어 영역·NAT·공인 IPv4가 과금 중이며 서비스가 미완성이어도 비용이 발생한다.
 
 공식 근거: [SNS topic 정책 지원 Action](https://docs.aws.amazon.com/sns/latest/dg/sns-access-policy-language-api-permissions-reference.html), [EIP 속성 조회 API](https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_DescribeAddressesAttribute.html).
 
