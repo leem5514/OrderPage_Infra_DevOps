@@ -4,9 +4,9 @@ import {Counter} from 'k6/metrics';
 
 const base=String(__ENV.BASE_URL||'').replace(/\/+$/,'');
 if(!/^https:\/\/[^/?#]+$/.test(base))throw Error('BASE_URL must be one HTTPS API origin');
-const rate=Number(__ENV.K6_RATE||'2');
+const rate=Number(__ENV.ORDERPAGE_RATE||'2');
 if(!Number.isInteger(rate)||rate<1||rate>20)throw Error('K6_RATE must be 1..20 requests/s');
-const duration=__ENV.K6_DURATION||'15m';
+const duration=__ENV.ORDERPAGE_DURATION||'15m';
 if(!/^([1-9]|[12][0-9]|30)m$/.test(duration))throw Error('K6_DURATION must be 1..30m');
 const failures5xx=new Counter('api_5xx');
 const transportFailures=new Counter('api_transport_failures');

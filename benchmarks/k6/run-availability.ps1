@@ -38,7 +38,7 @@ $summaryPath = Join-Path $resultDir 'k6-summary.json'
 $rawPath = Join-Path $resultDir 'k6-samples.json'
 & $K6Path run --summary-export $summaryPath --out "json=$rawPath" `
     -e "BASE_URL=$($uri.GetLeftPart('Authority'))" -e "SCENARIO_ID=$Scenario" -e "VARIANT=$Variant" `
-    -e "K6_RATE=$Rate" -e "K6_DURATION=$Duration" `
+    -e "ORDERPAGE_RATE=$Rate" -e "ORDERPAGE_DURATION=$Duration" `
     (Join-Path $PSScriptRoot 'scenarios\api-availability.js')
 $k6ExitCode = $LASTEXITCODE
 @{
