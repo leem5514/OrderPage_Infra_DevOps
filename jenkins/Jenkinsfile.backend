@@ -12,7 +12,7 @@ pipeline {
         string(name: 'AWS_ACCOUNT_ID', defaultValue: '', description: '최초 이미지: 실습 계정 12자리. 승격 후 비우면 GitOps 환경에서 자동 읽기')
         string(name: 'ECR_NAME', defaultValue: 'orderpage-backend', description: 'Terraform ECR 저장소 이름')
         string(name: 'BE_REVISION', defaultValue: '', description: '비우면 BE main 최신. 지정하면 main에 포함된 전체 SHA만 허용')
-        booleanParam(name: 'CREATE_DEPLOYMENT_PR', defaultValue: true, description: '최초 이미지 준비 때만 false. GitOps 환경 승격 후 true')
+        booleanParam(name: 'CREATE_DEPLOYMENT_PR', defaultValue: false, description: '비공개 환경 저장소에 배포 PR 생성. 자격증명 연결 검증 후 명시적으로 활성화')
     }
     environment {
         AWS_REGION = 'ap-northeast-2'
@@ -30,8 +30,17 @@ pipeline {
                 checkout changelog: false, poll: false, scm: scm
                 sh 'npm ci --ignore-scripts'
                 script {
+                    // 환경 저장소 변경은 빌드 트리거로 등록하지 않는다. 토큰은 Git checkout에만 사용한다.
+                    if (params.CREATE_DEPLOYMENT_PR || !params.AWS_ACCOUNT_ID?.trim()) {
+                        dir('.local/environment') {
+                            checkout changelog: false, poll: false, scm: [
+                                $class: 'GitSCM', branches: [[name: '*/main']],
+                                userRemoteConfigs: [[url: 'https://github.com/leem5514/OrderPage_Env_DevOps.git', credentialsId: 'orderpage-env-github']]
+                            ]
+                        }
+                    }
                     // SCM polling은 기본 parameter로 실행되므로 수동 실행 때 입력한 계정에 의존하지 않는다.
-                    if (!params.AWS_ACCOUNT_ID?.trim() && fileExists('gitops/environments/dev/kustomization.yaml')) {
+                    if (!params.AWS_ACCOUNT_ID?.trim() && fileExists('.local/environment/gitops/environments/dev/kustomization.yaml')) {
                         def target = sh(script: 'node scripts/gitops-release.mjs target', returnStdout: true).trim().split('\n')
                         env.AWS_ACCOUNT_ID = target[0]
                         env.ECR_NAME = target[1]
@@ -63,11 +72,11 @@ pipeline {
             when { expression { params.CREATE_DEPLOYMENT_PR } }
             steps {
                 sh 'node scripts/gitops-release.mjs update'
-                // Infra 한 저장소의 Contents/PR 쓰기 권한만 가진 Jenkins credential.
-                withCredentials([usernamePassword(credentialsId: 'orderpage-infra-github', usernameVariable: 'GH_USER', passwordVariable: 'GH_TOKEN')]) {
+                // 비공개 환경 저장소 한 곳의 Contents/PR 권한만 사용한다. Argo 읽기 전용 키와 분리한다.
+                withCredentials([usernamePassword(credentialsId: 'orderpage-env-github', usernameVariable: 'GH_USER', passwordVariable: 'GH_TOKEN')]) {
                     sh 'set +x; node scripts/create-release-pr.mjs'
                 }
-                archiveArtifacts artifacts: 'gitops/environments/dev/release.json,.local/ci-timings.tsv', fingerprint: true
+                archiveArtifacts artifacts: '.local/environment/gitops/environments/dev/release.json,.local/ci-timings.tsv', fingerprint: true
             }
         }
     }

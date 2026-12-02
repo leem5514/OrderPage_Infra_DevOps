@@ -6,7 +6,7 @@ metadata:
 spec:
   description: OrderPage 백엔드 전용 프로젝트
   sourceRepos:
-    - https://github.com/leem5514/OrderPage_Infra_DevOps.git
+    - ssh://git@github.com/leem5514/OrderPage_Env_DevOps.git
   destinations:
     - namespace: orderpage
       server: https://kubernetes.default.svc

@@ -2,7 +2,27 @@
 
 > **문서 용도:** 앱·비밀정보·IAM·Terraform 점검을 한곳에서 읽습니다. 기준일: 2026-12-02, 11월 27일 준비 검사와 12월 2일 실제 적용 결과를 구분합니다. 아래 숫자는 기록 당시 검사 결과이며 이번 문서 정리에서 앱 전체를 다시 검사했다는 뜻이 아닙니다. [문서 지도](README.md)
 
-## 최신 확인 — 첫 CI 성공과 MQ 접속 정보 수정
+## 최신 확인 — 백엔드 HTTPS 배포 완료
+
+Argo CD chart 10.14.0 / app v3.6.3 설치를 완료했다. v3.6.3은 기존 v3.6.1 이후 보안 수정 7건을 포함한다([공식 릴리스](https://github.com/argoproj/argo-cd/releases/tag/v3.6.3)). 관리 UI는 ClusterIP이며 외부 ALB를 추가하지 않았다. Helm/Kustomize 관련 테스트 6개가 통과했다.
+
+사용자 선택에 따라 실제 환경은 비공개 OrderPage_Env_DevOps 저장소로 분리했다. API로 Private 상태를 확인했고 비밀번호·JWT·이메일 미포함 검사를 통과한 13개 파일을 최초 커밋했다. 관리자 이메일은 orderpage-backend-runtime Secret으로 분리했다. Argo CD는 해당 저장소의 읽기 전용 deploy key만 사용하며 로컬 개인키 백업은 DPAPI 암호화했다. 공개 저장소에 실제 AWS 식별자나 내부 주소를 승격하지 않았다.
+
+비공개 main의 최초 커밋으로 삭제 없이 수동 sync를 실행해 최종 Synced/Healthy/Succeeded와 HTTPS 상품 API 200을 확인했다. Secret 참조 변경으로 롤링 갱신되며 기존 이미지와 ALB는 유지한다. 자동 동기화는 아직 OFF다. Jenkins의 배포 PR 경로를 비공개 환경 저장소로 전환했다. 자격증명 ID는 orderpage-env-github이며 Argo의 읽기 전용 키와 분리한다. 게시 전 Private 상태/origin 검사, Kustomize 성공 및 실패 복구를 포함한 배포/GitOps 테스트 16개와 셸 구문 검사를 통과했다. 공개 저장소 300개 파일의 실제 민감값 검사에서 일치 0건이다. 사용자가 Jenkins 자격증명 등록을 완료했으며 실제 checkout·PR 생성 및 Jenkins 실행 검증은 후속이다. 코드가 main에 반영되기 전에는 CREATE_DEPLOYMENT_PR=false를 유지한다.
+
+2026-12-02 ALB/Service/Ingress를 적용하고 TargetGroupBinding 생성 후 백엔드 Deployment를 적용했다. Jenkins #3에서 생성한 ECR digest를 고정했으며 Pod 2개 모두 ALB readiness gate가 주입됐다. 최종 Deployment는 desired/ready/available 모두 2이고 재시작 0회다. 초기 서버 포트가 열리기 전 startup probe 경고는 있었지만 최종 rollout은 성공했다.
+
+Route 53 API 별칭 등록 후 일반 DNS 경로로 https://api-devops.auctionbid.shop/product/list HTTP 200, /actuator/health HTTP 404를 확인했다. ALB 직접 연결에서도 정상 TLS 검증과 HTTP→HTTPS 301을 확인했다. 백엔드 2개 시작 및 MQ 연결 생성 로그를 확인했고 최근 Pod 로그 각 200줄에서 ERROR는 0건이다. 이는 전체 주문 처리·Redis 인증·S3 업로드·무중단 성공을 증명하지 않으며 해당 기능 검증은 후속으로 남는다.
+
+ALB는 이번 Ingress 적용 시 생성되어 추가 과금이 시작됐다. 프론트 Vercel, Argo CD GitOps 인계, Prometheus/Grafana 및 비교 실험은 아직 완료 전이다. 아래는 준비부터 적용까지의 누적 이력이다.
+
+앱 자격증명 준비까지 진행했다. ACM은 ISSUED로 확인했다. RDS에 TLS 필수인 orderpage_app 사용자를 만들고 ordersystem 스키마의 SELECT/INSERT/UPDATE/DELETE/CREATE/ALTER/INDEX/REFERENCES만 부여했으며 CA·호스트명 검증을 켠 실제 로그인이 성공했다. MQ에는 관리 태그 없는 앱 사용자를 만들고 기본 vhost의 stock exchange/queue/DLQ 이름에 한정한 권한을 관리 API로 재조회했다. MQ AMQP 실제 로그인·주문 처리는 앱 배포 후 검증할 항목이다.
+
+관리자 암호는 일회성 EKS Job의 Secret volume에만 주입했고 자동 API 토큰 mount를 껐다. DB 임시 client 파일은 메모리 volume을 사용했다. DB/MQ 작업 후 임시 namespace와 관리자 Secret 삭제를 확인했다. MQ 관리용 443 규칙은 EKS SG에서만 임시 허용하고 사용자가 제거한 뒤 실제 조회로 5671만 남음을 확인했다. 해당 규칙은 현재 Terraform 코드에 추가하지 않는다.
+
+orderpage namespace에 앱 Secret 7개 키를 등록하고 키 이름만 확인했다. 앱 비밀번호와 서로 다른 JWT 키는 난수 생성 후 로컬 Windows DPAPI로 암호화해 보관하며 재실행 시 재생성하지 않는다. Redis에는 기존 관리형 서비스 AUTH 토큰을 사용한다. 비밀값은 Git/로그에 넣지 않았다. 실행 로직은 scripts/bootstrap-db-user.sh 및 scripts/bootstrap-mq-user.py에 보존한다. Redis 실제 인증, MQ AMQP, Deployment 기동은 아직 미검증이다.
+
+후속 진행: PR #34를 병합하고 MQ 출력 전용 저장 plan을 적용했다. AWS 리소스 생성·수정·삭제 없이 상태 출력만 바로잡았다. 별도 EKS 운영 프로필로 ALB Controller chart 3.6.2를 설치했고 Helm 완료·rollout 성공 및 Controller Pod 2개 Running/Ready를 확인했다. Ingress/ALB/앱은 아직 생성하지 않았다. 최종 ACM 상태는 여전히 PENDING_VALIDATION이며 다음은 앱 전용 DB/MQ 계정과 Secret 준비다.
 
 2026-12-02 Jenkins 관리자 설정과 전용 ec2-agent 연결 후 빌드 #3이 성공했다. Java 21 테스트, Docker 이미지 생성, ECR 업로드까지 완료했으며 GitOps PR 단계는 최초 이미지 준비 설정에 따라 건너뛰었다. 제공된 로그 기준 전체 약 5분 19초이며 최초 다운로드가 포함된 단일 측정이다. 중단된 이전 빌드는 성능 비교 표본에 포함하지 않는다.
 

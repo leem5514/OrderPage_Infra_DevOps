@@ -7,7 +7,7 @@ metadata:
 spec:
   project: orderpage
   source:
-    repoURL: https://github.com/leem5514/OrderPage_Infra_DevOps.git
+    repoURL: ssh://git@github.com/leem5514/OrderPage_Env_DevOps.git
     targetRevision: main
     path: gitops/environments/dev
   destination:

@@ -9,7 +9,7 @@ case "$phase" in
     [[ "${AWS_ACCOUNT_ID:-}" =~ ^[0-9]{12}$ ]] || { echo 'AWS_ACCOUNT_ID 오류'; exit 1; }
     [[ "${ECR_NAME:-}" =~ ^[a-z0-9][a-z0-9/_-]*$ ]] || { echo 'ECR_NAME 오류'; exit 1; }
     if [[ "${CREATE_DEPLOYMENT_PR:-true}" != false ]]; then
-      [[ -f gitops/environments/dev/kustomization.yaml ]] || { echo '실제 환경 GitOps 최초 승격이 먼저 필요합니다. 첫 이미지 준비는 CREATE_DEPLOYMENT_PR=false로 실행하세요.'; exit 1; }
+      [[ -f .local/environment/gitops/environments/dev/kustomization.yaml ]] || { echo '비공개 환경 저장소 checkout이 필요합니다. 첫 이미지 준비는 CREATE_DEPLOYMENT_PR=false로 실행하세요.'; exit 1; }
     fi
     if [[ -n "${BE_REVISION:-}" ]]; then
       [[ "$BE_REVISION" =~ ^[a-f0-9]{40}$ ]] || { echo 'BE SHA 오류'; exit 1; }
