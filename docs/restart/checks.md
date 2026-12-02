@@ -1,10 +1,24 @@
 # 통합 점검표 — 완료 근거와 남은 확인
 
-> **문서 용도:** 앱·비밀정보·IAM·Terraform 점검을 한곳에서 읽습니다. 기준일: 2026-11-27, PR #32 병합까지의 결과입니다. 아래 숫자는 기록 당시 검사 결과이며 이번 문서 정리에서 앱 전체를 다시 검사했다는 뜻이 아닙니다. [문서 지도](README.md)
+> **문서 용도:** 앱·비밀정보·IAM·Terraform 점검을 한곳에서 읽습니다. 기준일: 2026-12-02, 11월 27일 준비 검사와 12월 2일 실제 적용 결과를 구분합니다. 아래 숫자는 기록 당시 검사 결과이며 이번 문서 정리에서 앱 전체를 다시 검사했다는 뜻이 아닙니다. [문서 지도](README.md)
+
+## 2026-12-02 실제 적용 — 비용 알림 완료, EIP 조회 권한 보완 대기
+
+AWS 임시 로그인과 배포 Role을 재확인했다. 통합 정책 13개는 기존 검토본과 일치하고, 운영 IP 제한도 일치했다. Kubernetes 1.35의 서울 표준 지원 상태를 실제 조회했다.
+
+Budget/SNS만 포함한 4개 target plan을 적용하다 SNS topic 정책의 SNS:*가 실제 API에서 거부됐다. 공식 지원 Action 11개를 열거해 HTTP 거부와 CloudWatch/Budget의 계정·source 제한을 유지했다. 새 plan은 기존 topic을 유지하고 나머지 3개만 생성했으며 적용 성공, Budget $45·80/100% ACTUAL 알림과 이메일 구독 승인 1개를 AWS 조회로 확인했다. 비용 초과 알림 자체의 전달 시험은 아직 하지 않았다.
+
+이후 최초 EKS 19개 plan을 적용하던 중 provider가 EIP 속성을 읽는 ec2:DescribeAddressesAttribute에서 AccessDenied가 발생했다. VPC 자원 10개(EIP 포함)가 state에 남았고 EKS·NAT·워커는 아직 생성되지 않았다. EIP의 할당 ID·IP·태그·미연결 상태는 정상이고, 조회 실패 때문에 tainted로 표시됐다. 필요한 조회 Action 하나만 서울 메타데이터 정책에 추가한 수정본은 AWS ValidatePolicy findings 0건이다. 콘솔에서 기존 OrderPageServicePlanRead 수정 후 실제 조회와 복구 plan을 확인한다.
+
+[실제 적용 근거](security-evidence/deployment-bootstrap-2026-12-02.json). SNS mock 검사 5개, IAM·정책 통합 회귀 검사 22개가 통과했다. 이 실패는 plan/모의 검사 통과가 실제 provider API 호출 성공을 보장하지 않음을 보여 준다.
+
+정리 완료 시한은 보수적으로 첫 Budget apply(12월 2일 13:46 KST)부터 계산해 **12월 4일 13:46 KST**다. 40시간 시점인 12월 4일 05:46부터는 새 실험을 멈추고 정리를 진행한다. 자동 종료는 없다. 실제 EIP가 남아 있어 서비스가 미완성이어도 비용이 완전히 0은 아니다.
+
+공식 근거: [SNS topic 정책 지원 Action](https://docs.aws.amazon.com/sns/latest/dg/sns-access-policy-language-api-permissions-reference.html), [EIP 속성 조회 API](https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_DescribeAddressesAttribute.html).
 
 ## 지금 내릴 수 있는 판단
 
-**서비스 apply 전 준비와 plan 검토까지 완료했습니다. 실제 클라우드 기동·공개 배포·성능 검증 완료가 아닙니다.** 문법 검사, 로컬 테스트, AWS 읽기, AWS 생성/운영은 서로 다른 검증 단계입니다. JSON의 `readyForApply` 값이나 과거 pending 목록도 작성 시점의 기록입니다.
+**현재는 비용 알림 적용 후 인프라 일부가 생성된 상태입니다. 아래 11월 27일 plan·검사 결과는 준비 당시 기록이며 실제 적용 결과는 위 12월 2일 절을 우선합니다.** 문법 검사, 로컬 테스트, AWS 읽기, AWS 생성/운영은 서로 다른 검증 단계입니다. JSON의 `readyForApply` 값이나 과거 pending 목록도 작성 시점의 기록입니다.
 
 <a id="plans"></a>
 ## Terraform plan·설정 점검

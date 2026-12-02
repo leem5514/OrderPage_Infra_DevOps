@@ -2,7 +2,9 @@
 
 **이 폴더는 보안 설정을 적용하는 폴더가 아닙니다.** 코드·IAM·인증·Terraform plan을 검사하고 공개 가능한 결과만 저장한 자료입니다. 이름은 security-evidence지만 plan·운영 준비 근거도 포함합니다. 처음에는 [통합 점검표](../checks.md)를 읽고, 숫자나 검사 항목을 확인할 때 해당 JSON을 여세요. [문서 지도](../README.md)
 
-## 먼저 볼 세 파일
+## 먼저 볼 자료
+
+- **현재 실제 적용:** [12월 2일 bootstrap](deployment-bootstrap-2026-12-02.json) — Budget/SNS 적용·구독 승인, EIP 조회 권한 부족으로 인프라 부분 생성 상태.
 
 - **전체 구성:** [budget48-plan](budget48-plan-2026-11-27.json) — Budget 포함 75개 계획. 실제 적용 전입니다.
 - **권한 연결:** [deploy-policy-connection](deploy-policy-connection-2026-11-27.json) — 13개 정책 원격 대조와 임시 권한 해제.
@@ -12,6 +14,7 @@
 
 | 파일 | 종류 | 담고 있는 내용 | 읽을 때 주의 |
 |---|---|---|---|
+| [deployment-bootstrap-2026-12-02.json](deployment-bootstrap-2026-12-02.json) | 실제 부분 적용 | Budget/SNS 성공, VPC·EIP 부분 생성과 오류·정리 시한 | EKS/NAT/노드 미생성, 후속 조회 권한 필요 |
 | [apply-scope-2026-11-27.json](apply-scope-2026-11-27.json) | 권한 설계 입력 | plan 자원을 권한 설계 단위로 분류 | AWS에 연결할 정책 JSON 아님 |
 | [assessment-2026-11-16.json](assessment-2026-11-16.json) | 과거 조사 | 수정 전 BE 의존성·FE/Infra npm 권고와 재현 결과 | 현재 잔여 취약점 수나 실제 공격 성공 수가 아님 |
 | [backend-runtime-2026-11-17.json](backend-runtime-2026-11-17.json) | 앱 검증 | 보안 기반 갱신 후 의존성 조회·로컬 실행 검사 | AWS/EKS·컨테이너 OS 점검을 대신하지 않음 |

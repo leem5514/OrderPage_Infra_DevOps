@@ -14,6 +14,14 @@ const bucket=`arn:aws:s3:::orderpage-devops-tfstate-${account}-ap-northeast-2`;
 const state=bucket+'/orderpage/dev/terraform.tfstate';
 const lock=state+'.tflock';
 
+test('EIP 생성 후 provider의 속성 조회를 서울 리전에서만 허용',()=>{
+  const statement=allows('plan-read').find(s=>array(s.Action).includes('ec2:DescribeAddressesAttribute'));
+  assert.ok(statement, 'aws_eip refresh는 DescribeAddresses 외에 DescribeAddressesAttribute도 호출한다');
+  assert.equal(statement.Resource,'*');
+  assert.equal(statement.Condition.StringEquals['aws:RequestedRegion'],'ap-northeast-2');
+  assert.ok(!array(statement.Action).some(a=>a==='ec2:*'||a==='ec2:Describe*'));
+});
+
 test('신뢰 대상과 사용자가 전환할 Role을 각각 하나로 한정',()=>{
   assert.equal(policy('trust').Statement.length,1);
   const trust=policy('trust').Statement[0];

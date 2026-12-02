@@ -1,8 +1,22 @@
 # 진행 상태와 다음 작업
 
-> **문서 용도:** 프로젝트의 현재 위치와 다음 순서를 한곳에서 확인합니다. 과거 단계별 문서를 전부 읽을 필요는 없습니다. 기준일: 2026-11-27 KST. [문서 지도](README.md)
+> **문서 용도:** 프로젝트의 현재 위치와 다음 순서를 한곳에서 확인합니다. 과거 단계별 문서를 전부 읽을 필요는 없습니다. 기준일: 2026-12-02 KST. [문서 지도](README.md)
 
-## 현재 위치
+## 2026-12-02 실제 적용 — 비용 알림 완료, EIP 조회 권한 보완 대기
+
+AWS 임시 로그인과 배포 Role을 재확인했다. 통합 정책 13개는 기존 검토본과 일치하고, 운영 IP 제한도 일치했다. Kubernetes 1.35의 서울 표준 지원 상태를 실제 조회했다.
+
+Budget/SNS만 포함한 4개 target plan을 적용하다 SNS topic 정책의 SNS:*가 실제 API에서 거부됐다. 공식 지원 Action 11개를 열거해 HTTP 거부와 CloudWatch/Budget의 계정·source 제한을 유지했다. 새 plan은 기존 topic을 유지하고 나머지 3개만 생성했으며 적용 성공, Budget $45·80/100% ACTUAL 알림과 이메일 구독 승인 1개를 AWS 조회로 확인했다. 비용 초과 알림 자체의 전달 시험은 아직 하지 않았다.
+
+이후 최초 EKS 19개 plan을 적용하던 중 provider가 EIP 속성을 읽는 ec2:DescribeAddressesAttribute에서 AccessDenied가 발생했다. VPC 자원 10개(EIP 포함)가 state에 남았고 EKS·NAT·워커는 아직 생성되지 않았다. EIP의 할당 ID·IP·태그·미연결 상태는 정상이고, 조회 실패 때문에 tainted로 표시됐다. 필요한 조회 Action 하나만 서울 메타데이터 정책에 추가한 수정본은 AWS ValidatePolicy findings 0건이다. 콘솔에서 기존 OrderPageServicePlanRead 수정 후 실제 조회와 복구 plan을 확인한다.
+
+[실제 적용 근거](security-evidence/deployment-bootstrap-2026-12-02.json). SNS mock 검사 5개, IAM·정책 통합 회귀 검사 22개가 통과했다. 이 실패는 plan/모의 검사 통과가 실제 provider API 호출 성공을 보장하지 않음을 보여 준다.
+
+정리 완료 시한은 보수적으로 첫 Budget apply(12월 2일 13:46 KST)부터 계산해 **12월 4일 13:46 KST**다. 40시간 시점인 12월 4일 05:46부터는 새 실험을 멈추고 정리를 진행한다. 자동 종료는 없다. 실제 EIP가 남아 있어 서비스가 미완성이어도 비용이 완전히 0은 아니다.
+
+공식 근거: [SNS topic 정책 지원 Action](https://docs.aws.amazon.com/sns/latest/dg/sns-access-policy-language-api-permissions-reference.html), [EIP 속성 조회 API](https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_DescribeAddressesAttribute.html).
+
+## 11월 27일 준비 완료 시점의 상태
 
 **PR #32까지 병합했고, 서비스 apply 직전의 plan 검토까지 마쳤습니다. VPC·EKS·Jenkins·관리형 데이터와 앱은 아직 생성·배포하지 않았습니다.** 실제 AWS에 생성한 기반은 Terraform state용 S3와 설정, IAM 정책·Role입니다.
 
@@ -18,9 +32,9 @@
 
 [점검 결과와 한계](checks.md) · [비용 계산과 단가](costs.md) · [구조와 학습 목표](../../README.md)
 
-## 다음 순서 — 아직 실행하지 않음
+## 이후 전체 배포 순서
 
-배포 가능 시점은 **2026-11-28 16:00 이후(KST)**입니다. 예약 실행이 아니며 실제 시작·정리 시각은 아직 정하지 않았습니다.
+12월 2일 배포를 재개했습니다. 현재는 조회 권한 보완 후 부분 생성 state를 기준으로 재검토하는 단계입니다. 아래 순서는 전체 흐름이며 첫 apply와 Budget/SNS 생성은 이미 수행했습니다.
 
 1. CLI 임시 로그인, 지정 Role, 운영 PC IP 제한, 원격 state·정책과 최신 plan을 확인합니다. Budget/SNS를 준비할 적용 순서와 구독 수신 확인도 점검합니다.
 2. 실제 진행 시각을 기록하고 최초 EKS 단계 apply를 실행합니다. 생성되는 유료 자원부터 과금되므로 운영 시간은 첫 apply 시작부터 보수적으로 계산합니다.
