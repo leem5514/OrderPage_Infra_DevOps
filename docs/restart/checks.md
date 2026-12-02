@@ -2,7 +2,11 @@
 
 > **문서 용도:** 앱·비밀정보·IAM·Terraform 점검을 한곳에서 읽습니다. 기준일: 2026-12-02, 11월 27일 준비 검사와 12월 2일 실제 적용 결과를 구분합니다. 아래 숫자는 기록 당시 검사 결과이며 이번 문서 정리에서 앱 전체를 다시 검사했다는 뜻이 아닙니다. [문서 지도](README.md)
 
-## 최신 확인 — 저율 부하 도구 교정 (2026-12-02)
+## 최신 확인 — RollingUpdate 중 API 가용성 (2026-12-02)
+
+실제 상품 1건이 조회되는 상태에서 동일 이미지 digest로 백엔드 Deployment를 RollingUpdate 재시작했다. replicas=2, maxUnavailable=0, maxSurge=1이고 배포 완료까지 약 87초가 걸렸다. 3분간 HTTPS 상품 목록을 2 RPS로 조회한 k6 원본에서 총 360회 모두 200, HTTP 실패·5xx·연결 오류·dropped iterations 모두 0, p95 22.41ms를 확인했다. 종료 후 Pod 2개 모두 Ready/Available이며 ALB 경보 3개는 OK다. 원본은 Git 제외 `.local/experiments/deployment/after/run-1-20261202T141142Z`에 보관했다. 한 번의 동일 이미지 재시작 검증이며 Recreate 비교, 이미지 A→B 전환, 반복 측정이나 전체 서비스 무중단 보증은 아니다. 화면 캡처는 보조 증빙이고 시간·요청 결과는 원본 지표를 기준으로 한다.
+
+## 저율 부하 도구 교정 (2026-12-02)
 
 기준 부하 첫 시도에서 K6_DURATION이 k6 자체 환경 설정으로 해석되어 실행 시나리오를 덮어썼다. 약 11초 후 중단했으며 이 실행은 비교 결과에서 제외한다. 충돌하지 않는 ORDERPAGE_RATE/ORDERPAGE_DURATION으로 바꿔 1분 2 RPS 검증을 재실행했다. 결과: 121회 요청, HTTP 실패 0, HTTP 200 체크 121/121, 응답시간 p95 19.05ms, dropped iterations 0. 원본은 Git 제외 .local/experiments/deployment/baseline에 저장했다. 이 값은 짧은 도구 검증 결과이며 E01 Recreate/RollingUpdate 비교 결과가 아니다.
 ## ALB 알람 연결 (2026-12-02)
