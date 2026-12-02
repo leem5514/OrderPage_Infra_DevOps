@@ -2,7 +2,13 @@
 
 > **문서 용도:** 앱·비밀정보·IAM·Terraform 점검을 한곳에서 읽습니다. 기준일: 2026-12-02, 11월 27일 준비 검사와 12월 2일 실제 적용 결과를 구분합니다. 아래 숫자는 기록 당시 검사 결과이며 이번 문서 정리에서 앱 전체를 다시 검사했다는 뜻이 아닙니다. [문서 지도](README.md)
 
-## 최신 확인 — 첫 CI 성공과 MQ 접속 정보 수정
+## 최신 확인 — 백엔드 HTTPS 배포 완료
+
+2026-12-02 ALB/Service/Ingress를 적용하고 TargetGroupBinding 생성 후 백엔드 Deployment를 적용했다. Jenkins #3에서 생성한 ECR digest를 고정했으며 Pod 2개 모두 ALB readiness gate가 주입됐다. 최종 Deployment는 desired/ready/available 모두 2이고 재시작 0회다. 초기 서버 포트가 열리기 전 startup probe 경고는 있었지만 최종 rollout은 성공했다.
+
+Route 53 API 별칭 등록 후 일반 DNS 경로로 https://api-devops.auctionbid.shop/product/list HTTP 200, /actuator/health HTTP 404를 확인했다. ALB 직접 연결에서도 정상 TLS 검증과 HTTP→HTTPS 301을 확인했다. 백엔드 2개 시작 및 MQ 연결 생성 로그를 확인했고 최근 Pod 로그 각 200줄에서 ERROR는 0건이다. 이는 전체 주문 처리·Redis 인증·S3 업로드·무중단 성공을 증명하지 않으며 해당 기능 검증은 후속으로 남는다.
+
+ALB는 이번 Ingress 적용 시 생성되어 추가 과금이 시작됐다. 프론트 Vercel, Argo CD GitOps 인계, Prometheus/Grafana 및 비교 실험은 아직 완료 전이다. 아래는 준비부터 적용까지의 누적 이력이다.
 
 앱 자격증명 준비까지 진행했다. ACM은 ISSUED로 확인했다. RDS에 TLS 필수인 orderpage_app 사용자를 만들고 ordersystem 스키마의 SELECT/INSERT/UPDATE/DELETE/CREATE/ALTER/INDEX/REFERENCES만 부여했으며 CA·호스트명 검증을 켠 실제 로그인이 성공했다. MQ에는 관리 태그 없는 앱 사용자를 만들고 기본 vhost의 stock exchange/queue/DLQ 이름에 한정한 권한을 관리 API로 재조회했다. MQ AMQP 실제 로그인·주문 처리는 앱 배포 후 검증할 항목이다.
 
