@@ -16,6 +16,12 @@
 
 관리형 coredns·vpc-cni·kube-proxy의 CreateAddon은 HTTP 403으로 실패했다. 요청 태그는 정상이며 현재 정책의 CreateAddon/TagResource 시뮬레이션은 allowed다. Kubernetes의 eks:addon-cluster-admin 바인딩도 존재한다. AWS 응답과 CloudTrail에 상세 거부 사유가 없어 원인을 확정하지 않았으며, 추측으로 관리자 권한이나 전체 EKS 권한을 추가하지 않았다. 기본 self-managed 네트워크와 DNS Pod는 동작하지만 관리형 애드온 전환 완료를 뜻하지 않는다.
 
+애드온 403의 다음 진단 후보는 **OrderPageEksAddonCreateRecovery**다. 기존 통합 정책은 그대로 유지하고 해당 클러스터의 CreateAddon 한 작업에만 별도 Allow를 추가한다. 요청 태그가 IAM 평가 context에 있으면 기존 세 값을 요구하고, context에서 생략된 키만 StringEqualsIfExists로 허용한다. 실제 요청 본문의 태그는 Terraform plan 검사에서 계속 필수다. 이 변경은 태그 누락에 대한 IAM 제한을 완화하는 진단이므로, 실제 재시도 전에는 해결됐다고 판단하지 않는다. 서울 리전·계정·클러스터 제한 및 다른 자원에 대한 명시적 거부는 유지한다.
+
+AWS ValidatePolicy 지적 0건, 실제 배포 Role에 후보를 추가한 AWS 시뮬레이션 6개와 로컬 EKS/통합 정책 테스트 25개가 통과했다. 정상/누락 context는 허용하고, 잘못된 태그·다른 클러스터·다른 리전·태그 없는 노드 생성은 거부했다. 아직 정책 연결 및 재적용 전이다. 효과가 없으면 새 정책만 연결 해제해 원래 조건으로 돌아간다. 검토한 JSON은 .local/iam-addon-tag-diagnostic-20261202/OrderPageEksAddonCreateRecovery.json에 보관하며 기본 정책 생성기는 변경하지 않았다.
+
+참고: [AWS EKS 권한 참조](https://docs.aws.amazon.com/service-authorization/latest/reference/list_eks.html), [과거 ARN 불일치 수정 완료 안내](https://github.com/aws/containers-roadmap/issues/1172#issuecomment-1113493022). 과거 ARN 문제를 현재 오류의 원인으로 사용하지 않았다.
+
 적용 후 최신 전체 plan은 **기존 72개 유지·애드온 3개 생성·수정/삭제/교체 0개**, 설정 검토 99개 통과다. 이 plan은 아직 적용하지 않았다. 워커/DB 설정 관련 회귀 검사 28개와 Terraform validate도 통과했다. 계획 파일·실제 IAM JSON·암호·원본 로그는 로컬 제외 경로에만 보관한다. 임시 OrderPageDeploymentDiagnostics 정책은 남은 진단을 마친 뒤 제거할 항목이다.
 
 비용은 이미 발생하고 있다. **12월 4일 05:46 KST 실험 중단, 13:46 KST까지 정리 완료** 시한은 처음 적용 시각 기준으로 유지한다. 자동 종료나 8만원 강제 상한은 없다.

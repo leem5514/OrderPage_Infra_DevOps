@@ -252,5 +252,55 @@
       "causeConfirmed": false
     },
     "diagnosticPolicyRemovalPending": true
+  },
+  "addonDiagnostic": {
+    "policy": "OrderPageEksAddonCreateRecovery",
+    "applied": false,
+    "diagnosticCandidate": true,
+    "causeConfirmed": false,
+    "characters": 441,
+    "findings": [],
+    "simulations": [
+      {
+        "case": "addon-missing-tag-context",
+        "expected": "allowed",
+        "decision": "allowed",
+        "passed": true
+      },
+      {
+        "case": "addon-correct-tags",
+        "expected": "allowed",
+        "decision": "allowed",
+        "passed": true
+      },
+      {
+        "case": "addon-wrong-tag",
+        "expected": "implicitDeny",
+        "decision": "implicitDeny",
+        "passed": true
+      },
+      {
+        "case": "addon-other-cluster",
+        "expected": "explicitDeny",
+        "decision": "explicitDeny",
+        "passed": true
+      },
+      {
+        "case": "addon-other-region",
+        "expected": "explicitDeny",
+        "decision": "explicitDeny",
+        "passed": true
+      },
+      {
+        "case": "node-still-requires-tags",
+        "expected": "implicitDeny",
+        "decision": "implicitDeny",
+        "passed": true
+      }
+    ],
+    "originalBundleUnchanged": true,
+    "testsPassed": 25,
+    "rollback": "Detach only OrderPageEksAddonCreateRecovery if ineffective; original bundle unchanged",
+    "planTagsRemainRequired": true
   }
 }
