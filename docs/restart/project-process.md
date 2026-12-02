@@ -8,10 +8,14 @@ AWS 임시 로그인과 배포 Role을 재확인했다. 통합 정책 13개는 �
 
 Budget/SNS만 포함한 4개 target plan을 적용하다 SNS topic 정책의 SNS:*가 실제 API에서 거부됐다. 공식 지원 Action 11개를 열거해 HTTP 거부와 CloudWatch/Budget의 계정·source 제한을 유지했다. 새 plan은 기존 topic을 유지하고 나머지 3개만 생성했으며 적용 성공, Budget $45·80/100% ACTUAL 알림과 이메일 구독 승인 1개를 AWS 조회로 확인했다. 비용 초과 알림 자체의 전달 시험은 아직 하지 않았다.
 
-ec2:DescribeAddressesAttribute와 ec2:DescribePrefixLists 권한을 서울 리전 범위로 보완했다. 실제 EIP·S3 Gateway Endpoint의 정상 상태를 확인한 후 실패 표시(tainted)를 해제해 재생성을 피했다. 마지막 복구 plan은 EKS 관련 4개 생성·VPC 자원 15개 유지·수정/삭제 0개였으며 검토 18개를 통과했다. 적용은 완료됐고 EKS 1.35 ACTIVE를 확인했다. 실제 설정에서 표준 지원, private endpoint, public 접근 IP 제한, API 인증, 생성자 관리자 권한 비활성화, api/audit/authenticator 로그와 3일 보관을 확인했다. 워커·Jenkins·데이터 서비스·앱은 아직 배포하지 않았다. 다음 단계는 실제 OIDC에 묶은 IAM 정책 검토·반영과 전체 인프라 plan 검토다.
+ec2:DescribeAddressesAttribute와 ec2:DescribePrefixLists 권한을 서울 리전 범위로 보완했다. 실제 EIP·S3 Gateway Endpoint의 정상 상태를 확인한 후 실패 표시(tainted)를 해제해 재생성을 피했다. 마지막 복구 plan은 EKS 관련 4개 생성·VPC 자원 15개 유지·수정/삭제 0개였으며 검토 18개를 통과했다. 적용은 완료됐고 EKS 1.35 ACTIVE를 확인했다. 실제 설정에서 표준 지원, private endpoint, public 접근 IP 제한, API 인증, 생성자 관리자 권한 비활성화, api/audit/authenticator 로그와 3일 보관을 확인했다. 워커·Jenkins·데이터 서비스·앱은 아직 배포하지 않았다. OIDC 정책 반영과 전체 인프라 plan 검토까지 완료했으며 전체 apply가 남았다.
 
 
-OIDC 정책 반영은 아직 하지 않았다. 전체 재패킹은 정책 14개가 바뀌므로, 기존 Bundle10의 미연결 OIDC 거부 문장 1개를 제거하고 신규 Bundle14에 실제 issuer 한 개에 대한 허용 2문장·그 외 issuer 거부 1문장을 배치하는 최소안을 준비했다. 다른 12개 bundle 문장은 그대로다. 두 파일은 AWS ValidatePolicy findings 0건이다. 먼저 신규 Bundle14를 생성해 Terraform 배포 Role에 연결한 뒤 Bundle10을 수정한다. 이 순서에서는 기존 전면 거부가 마지막까지 남아 과도한 허용 공백이 생기지 않는다. 계정별 JSON은 Git에서 제외한 .local/iam-oidc-minimal-20261202에만 있다. 다른 전체 재패킹 후보 폴더의 동명 파일과 혼용하지 않는다.
+OIDC 정책 반영을 실제 AWS에서 확인했다. 배포 Role에는 통합 정책 14개와 기존 조회/state 정책 2개가 연결됐으며, 통합 정책 14개의 본문은 검토본과 일치한다. IAM 시뮬레이션에서 필수 프로젝트 태그를 가진 실제 클러스터 OIDC 생성은 allowed, 다른 issuer는 explicitDeny다. state 삭제·자기 권한 확대 거부도 유지된다.
+
+최신 전체 plan은 생성 52개·기존 유지 23개·수정/삭제 0개이며 보안·사양 검토 97개가 통과했다. 워커 m6i.large 2대, Jenkins m6i.large 1대, RDS db.t4g.micro, Redis cache.t4g.micro, MQ mq.m7g.medium으로 기존 예산안과 같다. 11월 27일 가격 근거와 48시간·NAT 5GB·로그 1GB·평균 1 LCU 가정은 $40.64다. 최신 가격 재조회나 청구액 보장이 아니며 세금·환율·제외 비용은 비용 문서를 따른다.
+
+이 전체 plan은 아직 apply하지 않았다. SNS 정책은 기존 적용 정책과 변경 없음이며, S3 공개 상품 이미지 정책은 ARN이 생성 후 확정되어 plan 원문이 unknown이다. 소스의 HTTPS GetObject 공개·HTTP 거부·백엔드 업로드 전용 Role 구조를 검토했으며 실제 생성 후 정책 대조가 남는다. plan/시뮬레이션 성공만으로 모든 생성 API 권한이나 서비스 기동을 보장하지 않는다. 다음은 이 52개 자원 적용 후 실제 연결·기동 검증이다.
 
 [실제 적용 근거](security-evidence/deployment-bootstrap-2026-12-02.json). SNS mock 검사 5개, IAM·정책 통합 회귀 검사 22개가 통과했다. 이 실패는 plan/모의 검사 통과가 실제 provider API 호출 성공을 보장하지 않음을 보여 준다.
 

@@ -1,6 +1,6 @@
 {
   "date": "2026-12-02",
-  "status": "initial-eks-active-awaiting-oidc-policy-binding",
+  "status": "oidc-bound-full-plan-reviewed-not-applied",
   "budgetSns": {
     "date": "2026-12-02",
     "topicExists": true,
@@ -60,7 +60,7 @@
   "limitations": [
     "Subscription confirmation is not a cost-threshold delivery test.",
     "EKS control plane, NAT and public IPv4 charges are ongoing.",
-    "OIDC policy binding, full infrastructure and workload deployment remain incomplete."
+    "Full infrastructure and workload deployment remain incomplete."
   ],
   "prefixReadPolicyValidationFindings": 0,
   "eksLiveChecks": {
@@ -82,11 +82,57 @@
     "checksPassed": 18
   },
   "oidcBindingReview": {
-    "applied": false,
+    "applied": true,
     "existingPolicyToEdit": "OrderPageDeployBundle10",
     "newPolicy": "OrderPageDeployBundle14",
     "otherBundlesUnchanged": 12,
     "awsValidationFindings": 0,
-    "order": "attach-new-bound-policy-before-removing-old-unbound-deny"
+    "order": "attach-new-bound-policy-before-removing-old-unbound-deny",
+    "attachedPolicies": 16,
+    "effectiveSimulation": [
+      {
+        "target": "actual-cluster",
+        "expected": "allowed",
+        "decision": "allowed",
+        "passed": true
+      },
+      {
+        "target": "different-issuer",
+        "expected": "explicitDeny",
+        "decision": "explicitDeny",
+        "passed": true
+      }
+    ]
+  },
+  "fullPlanReview": {
+    "applied": false,
+    "counts": {
+      "create": 52,
+      "no-op": 23
+    },
+    "checksPassed": 97,
+    "sizing": {
+      "workers": [
+        "m6i.large"
+      ],
+      "workerScaling": [
+        {
+          "desired_size": 2,
+          "max_size": 2,
+          "min_size": 2
+        }
+      ],
+      "jenkins": "m6i.large",
+      "rds": "db.t4g.micro",
+      "redis": "cache.t4g.micro",
+      "mq": "mq.m7g.medium"
+    },
+    "modeled48hUsd": 40.64,
+    "priceDate": "2026-11-27",
+    "pending": [
+      "Full infrastructure apply",
+      "Product bucket policy verification after ARN resolves",
+      "Actual services, credentials injection and alarm delivery"
+    ]
   }
 }
