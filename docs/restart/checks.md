@@ -2,7 +2,11 @@
 
 > **문서 용도:** 앱·비밀정보·IAM·Terraform 점검을 한곳에서 읽습니다. 기준일: 2026-12-02, 11월 27일 준비 검사와 12월 2일 실제 적용 결과를 구분합니다. 아래 숫자는 기록 당시 검사 결과이며 이번 문서 정리에서 앱 전체를 다시 검사했다는 뜻이 아닙니다. [문서 지도](README.md)
 
-## 최신 확인 — RollingUpdate 중 API 가용성 (2026-12-02)
+## 최신 확인 — E01 Recreate와 RollingUpdate 1회 비교 (2026-12-02)
+
+동일 백엔드 이미지, 2 Pod, 2 RPS의 공개 HTTPS 상품 조회로 각 전략의 재시작을 한 번씩 측정했다. Recreate는 총 361회 중 293회 200·68회 503(18.84%)이며 실패 응답은 23:21:03~23:21:37 KST 약 34초에 집중됐다. dropped iterations·연결 오류는 0이었다. Recreate 전환과 롤아웃은 약 54초에 끝났고, 종료 직후 원래 RollingUpdate 전략을 복구했다. RollingUpdate 1회는 360회 모두 200, 실패 0, 롤아웃 약 87초였다. 둘 다 기존 이미지의 재시작이므로 이미지 A→B 릴리스 실험은 아니다. 한 번씩만 측정했으므로 성능 개선율이나 일반적인 무중단 보증을 주장하지 않는다. k6 원본은 Git 제외 `.local/experiments/deployment/baseline/run-3-20261202T142025Z`와 `after/run-1-20261202T141142Z`에 보관한다. 종료 후 RollingUpdate, Ready/Available 2/2, 상품 API 200과 ALB 알람 3개 OK를 확인했다. 약 34초 장애는 60초 주기·2/3 평가의 ALB 경보가 탐지한다고 보장할 수 없다.
+
+## RollingUpdate 중 API 가용성 (2026-12-02)
 
 실제 상품 1건이 조회되는 상태에서 동일 이미지 digest로 백엔드 Deployment를 RollingUpdate 재시작했다. replicas=2, maxUnavailable=0, maxSurge=1이고 배포 완료까지 약 87초가 걸렸다. 3분간 HTTPS 상품 목록을 2 RPS로 조회한 k6 원본에서 총 360회 모두 200, HTTP 실패·5xx·연결 오류·dropped iterations 모두 0, p95 22.41ms를 확인했다. 종료 후 Pod 2개 모두 Ready/Available이며 ALB 경보 3개는 OK다. 원본은 Git 제외 `.local/experiments/deployment/after/run-1-20261202T141142Z`에 보관했다. 한 번의 동일 이미지 재시작 검증이며 Recreate 비교, 이미지 A→B 전환, 반복 측정이나 전체 서비스 무중단 보증은 아니다. 화면 캡처는 보조 증빙이고 시간·요청 결과는 원본 지표를 기준으로 한다.
 
