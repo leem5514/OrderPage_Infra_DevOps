@@ -3,6 +3,11 @@ output "instance_id" {
   value       = aws_db_instance.this.id
 }
 
+output "identifier" {
+  description = "DB instance identifier used by CloudWatch DBInstanceIdentifier dimensions."
+  value       = aws_db_instance.this.identifier
+}
+
 output "instance_arn" {
   description = "RDS instance ARN."
   value       = aws_db_instance.this.arn
