@@ -27,6 +27,9 @@ test('공식 stack 렌더: 내부 UI·짧은 보관·필수 exporter와 제한�
   assert.ok(docs.some(d=>d.kind==='Role'&&d.metadata.name.includes('grafana')));
   assert.ok(!docs.some(d=>d.kind==='ClusterRole'&&d.metadata.name.includes('grafana')));
   const grafana=docs.find(d=>d.kind==='Deployment'&&d.metadata.name.includes('grafana'));
+  const operator=docs.find(d=>d.kind==='Deployment'&&d.metadata.name.endsWith('-operator'));
+  assert.ok(operator);
+  assert.ok(!operator.spec.template.spec.volumes?.some(v=>v.name==='tls-secret'),'webhook 비활성 시 없는 인증서 Secret을 mount하지 않는다');
   assert.ok(grafana.spec.template.spec.containers.some(c=>c.env?.some(e=>e.name==='NAMESPACE'&&e.value==='observability')));
   assert.ok(grafana.spec.template.spec.containers.some(c=>c.env?.some(e=>e.valueFrom?.secretKeyRef?.name==='orderpage-grafana-admin')));
 });
