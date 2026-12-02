@@ -24,7 +24,11 @@
 
 기본 시스템 Pod 6개는 모두 Running/컨테이너 Ready다. 현재 이미지 버전: `amazon-k8s-cni:v1.22.4-eksbuild.14`, `aws-network-policy-agent:v1.4.0-eksbuild.4`, `coredns:v1.13.2-eksbuild.75`, `kube-proxy:v1.35.3-eksbuild.69`. 버전·업데이트는 운영자가 관리하며 Terraform이 이 Kubernetes 객체들의 drift를 관리한다고 주장하지 않는다. foundation mock 테스트 7개와 EKS·통합·Jenkins 설치 권한 관련 Node 테스트 26개가 통과했다.
 
-Jenkins EC2는 running·비공개·IMDSv2 필수를 확인했다. 운영자 프로필의 SSM 상태 조회는 AccessDenied이므로 설치 완료 상태를 확인하지 못했다. 실제 EC2 한 대와 AWS-RunShellScript에 제한한 **OrderPageJenkinsSetupAccess**, 별도 화면 접속용 **OrderPageJenkinsTunnelAccess**를 준비했고 두 정책의 AWS ValidatePolicy 지적은 0건이다. 운영자 사용자(orderpage-operator)에 연결하며 Terraform 배포 Role이나 EC2 Role에는 연결하지 않는다. 설치용 정책은 해당 호스트에서 root 명령 실행을 허용하므로 설치·agent 설정 후 해제한다. 상태 조회 두 API는 자원 제한을 지원하지 않아 서울/계정의 조회 권한이며, 원격 명령 실행 대상은 해당 EC2 한 대로 한정된다. 실제 정책 연결·SSM Online·Jenkins 설치는 다음 단계다.
+Jenkins Controller 설치까지 완료했다. 운영자 SSM 권한으로 Amazon Linux 2023의 cloud-init 완료·Docker·Java 21·Node 22를 확인한 뒤 공식 Jenkins LTS **2.580.3** WAR를 SHA256 검증 후 설치했다. kubectl v1.35.0도 공식 체크섬을 확인했다. systemd active/enabled, localhost:8080만 수신, /login HTTP 200을 실제 확인했다. Controller 사용자에 Docker 그룹이 없으며 built-in executor=0 설정을 넣었다. 초기 설정 마법사는 아직 완료하지 않았으므로 사용자 인증·플러그인·agent·Job 실행 검증은 남아 있다.
+
+PC Session Manager 플러그인의 AWS Authenticode 서명은 유효하다. 설치·터널 접속 완료 여부는 별도로 확인한다. 초기 관리자 암호를 명령 출력·Git·보고서에 기록하지 않았다. 설치용 OrderPageJenkinsSetupAccess는 agent 설정까지 완료한 뒤 해제하고 터널 정책은 운영 중 접속에만 사용한다.
+
+공식 확인: [Jenkins LTS](https://www.jenkins.io/changelog-stable/), [공식 WAR SHA256](https://get.jenkins.io/war-stable/2.580.3/jenkins.war.sha256), [2026-11-25 플러그인 보안 공지](https://www.jenkins.io/security/advisory/2026-11-25/). 플러그인은 설치 시 보안 수정 버전과 의존성을 검증해야 한다.
 
 비용은 이미 발생하고 있다. **12월 4일 05:46 KST 실험 중단, 13:46 KST까지 정리 완료** 시한은 처음 적용 시각 기준으로 유지한다. 자동 종료나 8만원 강제 상한은 없다.
 

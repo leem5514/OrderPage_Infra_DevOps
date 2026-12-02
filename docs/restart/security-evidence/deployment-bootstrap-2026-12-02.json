@@ -1,6 +1,6 @@
 {
   "date": "2026-12-02",
-  "status": "self-managed-eks-baseline-no-drift-awaiting-jenkins-access",
+  "status": "jenkins-controller-installed-awaiting-local-tunnel-and-wizard",
   "budgetSns": {
     "date": "2026-12-02",
     "topicExists": true,
@@ -60,9 +60,9 @@
   "limitations": [
     "Managed add-on transition was deferred by user decision, not fixed.",
     "Self-managed system workloads require operator version/health management.",
-    "Jenkins setup/access policies are prepared but not yet attached.",
     "Application, CI/CD and Prometheus/Grafana runtime validation remain pending.",
-    "Cloud resources are charging; no automatic shutdown."
+    "Cloud resources are charging; no automatic shutdown.",
+    "Jenkins controller is installed; local tunnel, wizard, plugins, agent and Jobs remain incomplete."
   ],
   "prefixReadPolicyValidationFindings": 0,
   "eksLiveChecks": {
@@ -345,8 +345,8 @@
     "private": true,
     "imdsv2": true,
     "ssmRead": {
-      "permitted": false,
-      "error": "ssm describe-instance-information: AccessDeniedException"
+      "permitted": true,
+      "status": "Online"
     },
     "policies": [
       {
@@ -360,6 +360,23 @@
         "findings": []
       }
     ],
-    "applied": false
+    "applied": true
+  },
+  "jenkinsController": {
+    "installed": true,
+    "version": "2.580.3",
+    "sha256": "39f69dbd41d78b050183684f81e2eb581bf032ed1c529e5d8fa8884b5fd062e2",
+    "warChecksumVerified": true,
+    "kubectlChecksumVerified": true,
+    "ssmOnline": true,
+    "serviceActive": true,
+    "serviceEnabled": true,
+    "loopbackOnly": true,
+    "loginHttpStatus": 200,
+    "controllerInDockerGroup": false,
+    "wizardComplete": false,
+    "agentConfigured": false,
+    "pipelineRun": false,
+    "secretsPrinted": false
   }
 }
