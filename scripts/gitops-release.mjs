@@ -6,6 +6,12 @@ import YAML from 'yaml';
 import { repoRoot } from './prepare-deployment.mjs';
 
 const assert = (ok, message) => { if (!ok) throw new Error(message); };
+export const environmentRoot = path.join(repoRoot, '.local/environment');
+export const environmentRemote = 'https://github.com/leem5514/OrderPage_Env_DevOps.git';
+export function validateEnvironmentRepository(metadata, remote) {
+  assert(remote === environmentRemote, '비공개 환경 origin 불일치');
+  assert(metadata.private === true && metadata.full_name === 'leem5514/OrderPage_Env_DevOps', '실제 배포 정보는 지정한 Private 저장소에만 게시합니다.');
+}
 export function validateRelease({ repository, digest, sourceCommit, buildUrl }) {
   assert(/^\d{12}\.dkr\.ecr\.ap-northeast-2\.amazonaws\.com\/[a-z0-9/_-]+$/.test(repository), '서울 ECR repository가 필요합니다.');
   assert(/^sha256:[a-f0-9]{64}$/.test(digest), 'sha256 digest가 필요합니다.');
@@ -56,6 +62,15 @@ export function checkRendered(text) {
   }
   return docs;
 }
+export function updateEnvironment(directory, release, render = folder => execFileSync(process.env.KUBECTL || 'kubectl', ['kustomize',folder], {encoding:'utf8'})) {
+  const target = path.join(directory,'gitops/environments/dev/kustomization.yaml');
+  const previous = fs.readFileSync(target,'utf8');
+  try {
+    fs.writeFileSync(target,updatedOverlay(previous,release));
+    checkRendered(render(path.dirname(target)));
+  } catch (error) { fs.writeFileSync(target,previous); throw error; }
+  fs.writeFileSync(path.join(path.dirname(target),'release.json'),JSON.stringify({...release,preparedAt:new Date().toISOString()},null,2)+'\n');
+}
 export function promote(prepared, destination = path.join(repoRoot, 'gitops/environments/dev')) {
   assert(!fs.existsSync(destination), 'GitOps 환경이 이미 있습니다. 최초 승격은 한 번만 실행합니다.');
   const overlay = YAML.parse(fs.readFileSync(path.join(prepared,'kustomization.yaml'),'utf8'));
@@ -74,7 +89,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const [command, directory] = process.argv.slice(2);
     if (command === 'promote' && directory) promote(path.resolve(directory));
     else if (command === 'target') {
-      const target = ciTarget(fs.readFileSync(path.join(repoRoot,'gitops/environments/dev/kustomization.yaml'),'utf8'));
+      const target = ciTarget(fs.readFileSync(path.join(environmentRoot,'gitops/environments/dev/kustomization.yaml'),'utf8'));
       console.log(target.accountId+'\n'+target.repositoryName);
     }
     else if (command === 'record' || command === 'update') {
@@ -83,13 +98,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       if (command === 'record') {
         fs.writeFileSync(path.join(repoRoot,'.local/ci-image.json'),JSON.stringify({...release,publishedAt:new Date().toISOString()},null,2)+'\n');
       } else {
-        const target = path.join(repoRoot,'gitops/environments/dev/kustomization.yaml');
-        const previous = fs.readFileSync(target,'utf8');
-        try {
-          fs.writeFileSync(target,updatedOverlay(previous,release));
-          checkRendered(execFileSync(process.env.KUBECTL || 'kubectl',['kustomize',path.dirname(target)],{encoding:'utf8'}));
-        } catch (error) { fs.writeFileSync(target,previous); throw error; }
-        fs.writeFileSync(path.join(path.dirname(target),'release.json'),JSON.stringify({...release,preparedAt:new Date().toISOString()},null,2)+'\n');
+        updateEnvironment(environmentRoot,release);
       }
     } else throw new Error('사용법: gitops-release.mjs promote PREPARED_DIRECTORY | target | record | update');
   } catch (error) { console.error(error.message); process.exitCode=1; }

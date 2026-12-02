@@ -8,7 +8,7 @@ Argo CD chart 10.14.0 / app v3.6.3 설치를 완료했다. v3.6.3은 기존 v3.6
 
 사용자 선택에 따라 실제 환경은 비공개 OrderPage_Env_DevOps 저장소로 분리했다. API로 Private 상태를 확인했고 비밀번호·JWT·이메일 미포함 검사를 통과한 13개 파일을 최초 커밋했다. 관리자 이메일은 orderpage-backend-runtime Secret으로 분리했다. Argo CD는 해당 저장소의 읽기 전용 deploy key만 사용하며 로컬 개인키 백업은 DPAPI 암호화했다. 공개 저장소에 실제 AWS 식별자나 내부 주소를 승격하지 않았다.
 
-비공개 main의 최초 커밋으로 삭제 없이 수동 sync를 실행해 최종 Synced/Healthy/Succeeded와 HTTPS 상품 API 200을 확인했다. Secret 참조 변경으로 롤링 갱신되며 기존 이미지와 ALB는 유지한다. 자동 동기화는 아직 OFF다. Jenkins의 기존 공개 Infra PR 경로를 비공개 환경 PR 경로로 전환하는 후속 작업이 필요하며 그전에는 CREATE_DEPLOYMENT_PR=false를 유지한다.
+비공개 main의 최초 커밋으로 삭제 없이 수동 sync를 실행해 최종 Synced/Healthy/Succeeded와 HTTPS 상품 API 200을 확인했다. Secret 참조 변경으로 롤링 갱신되며 기존 이미지와 ALB는 유지한다. 자동 동기화는 아직 OFF다. Jenkins의 배포 PR 경로를 비공개 환경 저장소로 전환했다. 자격증명 ID는 orderpage-env-github이며 Argo의 읽기 전용 키와 분리한다. 게시 전 Private 상태/origin 검사, Kustomize 성공 및 실패 복구를 포함한 배포/GitOps 테스트 16개와 셸 구문 검사를 통과했다. 공개 저장소 300개 파일의 실제 민감값 검사에서 일치 0건이다. 사용자가 Jenkins 자격증명 등록을 완료했으며 실제 checkout·PR 생성 및 Jenkins 실행 검증은 후속이다. 코드가 main에 반영되기 전에는 CREATE_DEPLOYMENT_PR=false를 유지한다.
 
 2026-12-02 ALB/Service/Ingress를 적용하고 TargetGroupBinding 생성 후 백엔드 Deployment를 적용했다. Jenkins #3에서 생성한 ECR digest를 고정했으며 Pod 2개 모두 ALB readiness gate가 주입됐다. 최종 Deployment는 desired/ready/available 모두 2이고 재시작 0회다. 초기 서버 포트가 열리기 전 startup probe 경고는 있었지만 최종 rollout은 성공했다.
 
