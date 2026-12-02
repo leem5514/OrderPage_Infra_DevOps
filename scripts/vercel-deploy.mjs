@@ -31,6 +31,14 @@ export function validateSettings(settings, deploying = false) {
   }
   return settings;
 }
+// 실제 ID는 Jenkins 자격증명에서만 주입한다. 값이나 토큰을 Git 설정에 기록하지 않는다.
+export function runtimeSettings(settings, environment = process.env) {
+  validateSettings(settings);
+  assert(environment.VERCEL_DEPLOY_ENABLED === 'true', '운영 배포를 명시적으로 선택해야 합니다.');
+  return validateSettings({...settings, deploymentEnabled:true,
+    vercelProjectId:environment.VERCEL_PROJECT_ID,
+    vercelOrgId:environment.VERCEL_ORG_ID}, true);
+}
 export function verifyArtifact(frontend, settings) {
   const output = path.join(frontend,'.vercel/output');
   for (const directory of ['.vercel','.vercel/output','.vercel/output/static']) {
@@ -203,7 +211,7 @@ if(process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.
   try {
     const settings=validateSettings(JSON.parse(fs.readFileSync(path.join(root,'jenkins/frontend-settings.json'),'utf8')));
     if(process.argv[2]==='settings') console.log(settings.apiOrigin+'\n'+settings.deploymentEnabled);
-    else if(process.argv[2]==='deploy' && process.argv[3]) {const report=await deploy({frontend:path.resolve(process.argv[3]),settings,token:process.env.VERCEL_TOKEN});console.log('운영 배포 확인: '+report.deploymentUrl);}
+    else if(process.argv[2]==='deploy' && process.argv[3]) {const report=await deploy({frontend:path.resolve(process.argv[3]),settings:runtimeSettings(settings),token:process.env.VERCEL_TOKEN});console.log('운영 배포 확인: '+report.deploymentUrl);}
     else throw new DeploymentError('사용법: vercel-deploy.mjs settings | deploy FRONTEND_DIRECTORY');
   } catch(error){console.error(safeError(error));process.exitCode=1;}
 }

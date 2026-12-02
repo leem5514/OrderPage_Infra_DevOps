@@ -7,7 +7,10 @@ pipeline {
         buildDiscarder(logRotator(numToKeepStr: '10', artifactNumToKeepStr: '5'))
         skipDefaultCheckout(true)
     }
-    // FE main만 polling한다. Infra 문서/배포 설정 변경은 수동 실행으로 반영한다.
+    parameters {
+        booleanParam(name: 'DEPLOY_TO_VERCEL', defaultValue: false, description: '체크하면 테스트 후 Vercel Production에 배포합니다. 최초 연결 검증은 수동 실행합니다.')
+    }
+    // polling 기본값은 빌드 검증만 수행한다. 운영 배포는 명시적으로 선택한다.
     triggers { pollSCM('H/5 * * * *') }
     stages {
         stage('코드와 공개 설정 준비') {
@@ -17,7 +20,6 @@ pipeline {
                 script {
                     def settings = sh(script: 'node scripts/vercel-deploy.mjs settings', returnStdout: true).trim().split('\n')
                     env.VUE_APP_API_BASIC_URL = settings[0]
-                    env.VERCEL_DEPLOY_ENABLED = settings[1]
                 }
                 dir('.local/frontend') {
                     git branch: 'main', url: 'https://github.com/leem5514/OrderPage_FE_DevOps.git'
@@ -31,11 +33,17 @@ pipeline {
             }
         }
         stage('Vercel 운영 배포') {
-            when { expression { env.VERCEL_DEPLOY_ENABLED == 'true' } }
+            when { expression { params.DEPLOY_TO_VERCEL } }
             steps {
                 // Node 기본 HTTPS/fetch로 공식 REST API를 호출한다. CLI 설치가 없고 빌드에는 토큰을 주입하지 않는다.
-                withCredentials([string(credentialsId: 'orderpage-vercel-token', variable: 'VERCEL_TOKEN')]) {
-                    sh 'set +x; node scripts/vercel-deploy.mjs deploy .local/frontend'
+                withCredentials([
+                    string(credentialsId: 'orderpage-vercel-token', variable: 'VERCEL_TOKEN'),
+                    string(credentialsId: 'orderpage-vercel-project-id', variable: 'VERCEL_PROJECT_ID'),
+                    string(credentialsId: 'orderpage-vercel-team-id', variable: 'VERCEL_ORG_ID')
+                ]) {
+                    withEnv(['VERCEL_DEPLOY_ENABLED=true']) {
+                        sh 'set +x; node scripts/vercel-deploy.mjs deploy .local/frontend'
+                    }
                 }
             }
         }

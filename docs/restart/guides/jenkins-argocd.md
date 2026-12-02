@@ -5,6 +5,16 @@
 
 현재 운영 변경: 실제 환경은 비공개 OrderPage_Env_DevOps로 분리했고 Argo CD 최초 인계를 완료했다. 아래 공개 Infra 배포 PR 절차는 이전 설계이며 Jenkins 전환 전 CREATE_DEPLOYMENT_PR=false를 유지한다. 최신 상태는 통합 점검표를 따른다.
 
+## Vercel Jenkins 연결 — 2026-12-02
+
+프론트 최초 Vercel 배포와 사용자 브라우저의 상품 조회 HTTP 200/빈 목록을 확인했다. 최초 Vercel 빌드에서는 Node 22.x 지정과 Environment Variables의 Enable access to System Environment Variables 해제가 필요하다. API 주소 외 VUE_APP_*를 차단하는 검사는 유지한다.
+
+Jenkins Global Credentials에는 Secret text 세 개를 등록한다: `orderpage-vercel-token`, `orderpage-vercel-project-id`, `orderpage-vercel-team-id`. 실제 토큰과 ID는 공개 설정 파일에 넣지 않는다. ID와 토큰은 빌드가 끝난 뒤 배포 단계에서만 바인딩하며 Git 하위 프로세스에도 전달하지 않는다.
+
+새 Pipeline Job 이름은 `orderpage-frontend`, Definition은 Pipeline script from SCM, SCM은 Git, URL은 `https://github.com/leem5514/OrderPage_Infra_DevOps.git`, Branch는 `*/main`, Script Path는 `jenkins/Jenkinsfile.frontend`다. 공개 SCM Credentials는 None으로 둔다. 최초 Build Now는 기본값 false로 테스트·빌드만 수행한다. 다음 매개변수 실행에서 `DEPLOY_TO_VERCEL`을 체크하면 같은 검사 이후 Production 배포를 실행한다. FE main polling의 기본 실행도 빌드 검증만 한다.
+
+배포는 공식 REST API로 정적 파일만 업로드한다. 도메인/프로젝트 일치, API CORS, 파일 해시, Production 별칭, SPA/JS 응답을 검증한다. Functions와 API 프록시는 생성하지 않는다. Vercel 호출을 대체한 테스트 26개 통과이며 Jenkins를 통한 실제 프론트 배포는 아직 검증 전이다.
+
 기준일: 2026-11-08 KST. 이전 HTTPS 커밋 03e167c 위에서 작업했다.
 사용자는 Jenkins 실행 위치로 **AWS EC2**를 선택했다. 로컬 PC 상시 가동에 의존하지 않는다.
 
