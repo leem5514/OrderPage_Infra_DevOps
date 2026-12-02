@@ -4,6 +4,12 @@
 
 ## 최신 확인 — 첫 CI 성공과 MQ 접속 정보 수정
 
+앱 자격증명 준비까지 진행했다. ACM은 ISSUED로 확인했다. RDS에 TLS 필수인 orderpage_app 사용자를 만들고 ordersystem 스키마의 SELECT/INSERT/UPDATE/DELETE/CREATE/ALTER/INDEX/REFERENCES만 부여했으며 CA·호스트명 검증을 켠 실제 로그인이 성공했다. MQ에는 관리 태그 없는 앱 사용자를 만들고 기본 vhost의 stock exchange/queue/DLQ 이름에 한정한 권한을 관리 API로 재조회했다. MQ AMQP 실제 로그인·주문 처리는 앱 배포 후 검증할 항목이다.
+
+관리자 암호는 일회성 EKS Job의 Secret volume에만 주입했고 자동 API 토큰 mount를 껐다. DB 임시 client 파일은 메모리 volume을 사용했다. DB/MQ 작업 후 임시 namespace와 관리자 Secret 삭제를 확인했다. MQ 관리용 443 규칙은 EKS SG에서만 임시 허용하고 사용자가 제거한 뒤 실제 조회로 5671만 남음을 확인했다. 해당 규칙은 현재 Terraform 코드에 추가하지 않는다.
+
+orderpage namespace에 앱 Secret 7개 키를 등록하고 키 이름만 확인했다. 앱 비밀번호와 서로 다른 JWT 키는 난수 생성 후 로컬 Windows DPAPI로 암호화해 보관하며 재실행 시 재생성하지 않는다. Redis에는 기존 관리형 서비스 AUTH 토큰을 사용한다. 비밀값은 Git/로그에 넣지 않았다. 실행 로직은 scripts/bootstrap-db-user.sh 및 scripts/bootstrap-mq-user.py에 보존한다. Redis 실제 인증, MQ AMQP, Deployment 기동은 아직 미검증이다.
+
 후속 진행: PR #34를 병합하고 MQ 출력 전용 저장 plan을 적용했다. AWS 리소스 생성·수정·삭제 없이 상태 출력만 바로잡았다. 별도 EKS 운영 프로필로 ALB Controller chart 3.6.2를 설치했고 Helm 완료·rollout 성공 및 Controller Pod 2개 Running/Ready를 확인했다. Ingress/ALB/앱은 아직 생성하지 않았다. 최종 ACM 상태는 여전히 PENDING_VALIDATION이며 다음은 앱 전용 DB/MQ 계정과 Secret 준비다.
 
 2026-12-02 Jenkins 관리자 설정과 전용 ec2-agent 연결 후 빌드 #3이 성공했다. Java 21 테스트, Docker 이미지 생성, ECR 업로드까지 완료했으며 GitOps PR 단계는 최초 이미지 준비 설정에 따라 건너뛰었다. 제공된 로그 기준 전체 약 5분 19초이며 최초 다운로드가 포함된 단일 측정이다. 중단된 이전 빌드는 성능 비교 표본에 포함하지 않는다.
