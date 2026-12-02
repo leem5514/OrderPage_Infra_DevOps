@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import {renderEksServicePermissions, writeEksServicePermissions, renderEksAddonCreateRecovery, eksTags} from '../prepare-eks-service-permissions.mjs';
+import {renderEksServicePermissions, writeEksServicePermissions, eksTags} from '../prepare-eks-service-permissions.mjs';
 import {renderDeployDelegation} from '../prepare-deploy-delegation.mjs';
 import {reviewEksServicePlan} from '../review-eks-service-plan.mjs';
 import {evaluate} from './helpers/delegation-policy-evaluator.mjs';
@@ -65,23 +65,6 @@ test('생성 API는 부모 cluster를 사용하고 갱신·삭제는 이름이 �
   }
   assert.equal(run('eks:DeleteNodegroup', node.replace('orderpage-dev-default', 'extra'), global, [broad]), 'explicitDeny');
   assert.equal(run('eks:DeleteAddon', addon.replace('vpc-cni', 'aws-ebs-csi-driver'), global, [broad]), 'explicitDeny');
-});
-
-test('애드온 진단 후보는 태그 context 누락만 허용하고 잘못된 태그·계정·대상은 거부한다', () => {
-  const candidate=renderEksAddonCreateRecovery(account);
-  const probe=(action,resource,context,extra=[])=>run(action,resource,context,[candidate,...extra]);
-  assert.equal(run('eks:CreateAddon', cluster, global), 'implicitDeny'); // 연결 전/제거 후
-  assert.equal(probe('eks:CreateAddon', cluster, global), 'allowed');
-  for (const key of Object.keys(tags)) {
-    assert.equal(probe('eks:CreateAddon', cluster, {...global, ...tags, [key]:'other'}), 'implicitDeny');
-  }
-  assert.equal(probe('eks:CreateAddon', cluster, {...global, 'aws:PrincipalAccount':'111122223333'}), 'implicitDeny');
-  assert.equal(probe('eks:CreateAddon', cluster, {...global, 'aws:RequestedRegion':'us-east-1'}, [broad]), 'explicitDeny');
-  assert.equal(probe('eks:CreateAddon', cluster.replace('orderpage-dev','other'), global, [broad]), 'explicitDeny');
-  assert.equal(probe('eks:CreateNodegroup', cluster, global), 'implicitDeny');
-  assert.throws(()=>renderEksAddonCreateRecovery('000000000000'));
-  assert.deepEqual(candidate.Statement.flatMap(s=>s.Action),['eks:CreateAddon']);
-  assert.ok(JSON.stringify(candidate).length<6144);
 });
 
 test('업데이트 대기·태그와 기존 EKS 운영자·PassRole 경로를 함께 평가한다', () => {
@@ -153,14 +136,16 @@ const fixture = () => ({resource_changes: [
   ...['coredns','kube-proxy','vpc-cni'].map(addon_name => resource('aws_eks_addon', {cluster_name:'orderpage-dev', addon_name, addon_version:'v1.2.3-eksbuild.1', service_account_role_arn:null, pod_identity_association:[]}))
 ]});
 
-test('진단 후보와 무관하게 애드온 plan은 세 프로젝트 태그를 필수로 검사한다', () => {
-  for (const key of Object.keys(eksTags)) {
-    const p=fixture();
-    delete p.resource_changes.find(r=>r.type==='aws_eks_addon').change.after.tags_all[key];
-    const report=reviewEksServicePlan(p,version);
-    assert.equal(report.passed,false);
-    assert.equal(report.checks.find(c=>c.name==='known-project-tags'||c.id==='known-project-tags')?.passed,false);
-  }
+test('명시적 빈 add-on 맵만 기본 구성 유지로 인정하고 관리형 삭제는 거부한다', () => {
+  const p=fixture();
+  p.variables={eks_addon_versions:{value:{}}};
+  p.resource_changes=p.resource_changes.filter(r=>r.type!=='aws_eks_addon');
+  assert.equal(reviewEksServicePlan(p,version).passed,true);
+  delete p.variables;
+  assert.equal(reviewEksServicePlan(p,version).passed,false);
+  p.variables={eks_addon_versions:{value:{}}};
+  p.resource_changes.push({mode:'managed',type:'aws_eks_addon',change:{actions:['delete'],after:null}});
+  assert.equal(reviewEksServicePlan(p,version).passed,false);
 });
 
 test('전체 5개와 최초 클러스터 1개 plan을 구분하고 값을 공개하지 않는다', () => {

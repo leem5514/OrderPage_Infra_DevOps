@@ -2,7 +2,7 @@
 
 > **문서 용도:** 앱·비밀정보·IAM·Terraform 점검을 한곳에서 읽습니다. 기준일: 2026-12-02, 11월 27일 준비 검사와 12월 2일 실제 적용 결과를 구분합니다. 아래 숫자는 기록 당시 검사 결과이며 이번 문서 정리에서 앱 전체를 다시 검사했다는 뜻이 아닙니다. [문서 지도](README.md)
 
-## 현재 배포 상태 — 데이터 서비스 복구, 관리형 애드온 대기
+## 현재 배포 상태 — 기본 EKS 구성 유지, CI/CD 준비
 
 12월 2일 복구 정책 연결을 AWS에서 확인하고 두 차례 복구 apply를 진행했다. **EKS node group ACTIVE, 워커 2대 Ready, Redis와 RDS available**까지 확인했다. CloudWatch 경보 7개와 대시보드도 생성됐다. 앱·Jenkins 파이프라인·Argo CD·Prometheus/Grafana 배포와 실제 알림 전달 시험은 아직 완료하지 않았다.
 
@@ -16,13 +16,15 @@
 
 관리형 coredns·vpc-cni·kube-proxy의 CreateAddon은 HTTP 403으로 실패했다. 요청 태그는 정상이며 현재 정책의 CreateAddon/TagResource 시뮬레이션은 allowed다. Kubernetes의 eks:addon-cluster-admin 바인딩도 존재한다. AWS 응답과 CloudTrail에 상세 거부 사유가 없어 원인을 확정하지 않았으며, 추측으로 관리자 권한이나 전체 EKS 권한을 추가하지 않았다. 기본 self-managed 네트워크와 DNS Pod는 동작하지만 관리형 애드온 전환 완료를 뜻하지 않는다.
 
-애드온 403의 다음 진단 후보는 **OrderPageEksAddonCreateRecovery**다. 기존 통합 정책은 그대로 유지하고 해당 클러스터의 CreateAddon 한 작업에만 별도 Allow를 추가한다. 요청 태그가 IAM 평가 context에 있으면 기존 세 값을 요구하고, context에서 생략된 키만 StringEqualsIfExists로 허용한다. 실제 요청 본문의 태그는 Terraform plan 검사에서 계속 필수다. 이 변경은 태그 누락에 대한 IAM 제한을 완화하는 진단이므로, 실제 재시도 전에는 해결됐다고 판단하지 않는다. 서울 리전·계정·클러스터 제한 및 다른 자원에 대한 명시적 거부는 유지한다.
+요청 태그 context 누락을 허용하는 OrderPageEksAddonCreateRecovery 정책을 연결하고 최신 plan(72개 유지·애드온 3개 생성·설정 검사 99개 통과)을 재적용했으나, 세 요청 모두 같은 CreateAddon HTTP 403으로 실패했다. 따라서 이 후보는 효과가 없었으며 사용자 콘솔 작업 후 실제 Role에서 연결 해제된 것을 확인했다. 기본 정책은 유지했고 실효성 없는 진단 생성 함수·테스트도 제거했다. 배포 Role의 연결 정책은 다시 17개다.
 
-AWS ValidatePolicy 지적 0건, 실제 배포 Role에 후보를 추가한 AWS 시뮬레이션 6개와 로컬 EKS/통합 정책 테스트 25개가 통과했다. 정상/누락 context는 허용하고, 잘못된 태그·다른 클러스터·다른 리전·태그 없는 노드 생성은 거부했다. 아직 정책 연결 및 재적용 전이다. 효과가 없으면 새 정책만 연결 해제해 원래 조건으로 돌아간다. 검토한 JSON은 .local/iam-addon-tag-diagnostic-20261202/OrderPageEksAddonCreateRecovery.json에 보관하며 기본 정책 생성기는 변경하지 않았다.
+후속 읽기 검사에서 eks:addon-manager의 Kubernetes 권한은 허용됐고 기본 aws-node·coredns·kube-proxy Pod 6개는 모두 Running이다. 새 CloudTrail 이벤트에도 상세 거부 사유는 없었다. EKS 기본 동작과 관리형 애드온 전환 실패를 구분하며, 원인은 아직 미확정이다. 추가적인 추측성 권한 확대는 하지 않았다.
 
-참고: [AWS EKS 권한 참조](https://docs.aws.amazon.com/service-authorization/latest/reference/list_eks.html), [과거 ARN 불일치 수정 완료 안내](https://github.com/aws/containers-roadmap/issues/1172#issuecomment-1113493022). 과거 ARN 문제를 현재 오류의 원인으로 사용하지 않았다.
+사용자 결정으로 이번 단기 실습은 **EKS 기본 self-managed CoreDNS·VPC CNI·kube-proxy를 유지하고 CI/CD를 우선**한다. 관리형 전환의 403을 해결한 것은 아니다. eks_addon_versions={}를 명시했고 관리형 자원이 생성되지 않았으므로 삭제할 애드온도 없다. 최신 plan은 **72개 모두 no-op, 생성·수정·삭제 0개**, 검토 99개 통과이며 추가 apply는 하지 않았다. 이미 관리형 애드온이 있는 환경에서 이 옵션으로 바꾸면 삭제가 계획되므로 별도 검토가 필요하다.
 
-적용 후 최신 전체 plan은 **기존 72개 유지·애드온 3개 생성·수정/삭제/교체 0개**, 설정 검토 99개 통과다. 이 plan은 아직 적용하지 않았다. 워커/DB 설정 관련 회귀 검사 28개와 Terraform validate도 통과했다. 계획 파일·실제 IAM JSON·암호·원본 로그는 로컬 제외 경로에만 보관한다. 임시 OrderPageDeploymentDiagnostics 정책은 남은 진단을 마친 뒤 제거할 항목이다.
+기본 시스템 Pod 6개는 모두 Running/컨테이너 Ready다. 현재 이미지 버전: `amazon-k8s-cni:v1.22.4-eksbuild.14`, `aws-network-policy-agent:v1.4.0-eksbuild.4`, `coredns:v1.13.2-eksbuild.75`, `kube-proxy:v1.35.3-eksbuild.69`. 버전·업데이트는 운영자가 관리하며 Terraform이 이 Kubernetes 객체들의 drift를 관리한다고 주장하지 않는다. foundation mock 테스트 7개와 EKS·통합·Jenkins 설치 권한 관련 Node 테스트 26개가 통과했다.
+
+Jenkins EC2는 running·비공개·IMDSv2 필수를 확인했다. 운영자 프로필의 SSM 상태 조회는 AccessDenied이므로 설치 완료 상태를 확인하지 못했다. 실제 EC2 한 대와 AWS-RunShellScript에 제한한 **OrderPageJenkinsSetupAccess**, 별도 화면 접속용 **OrderPageJenkinsTunnelAccess**를 준비했고 두 정책의 AWS ValidatePolicy 지적은 0건이다. 운영자 사용자(orderpage-operator)에 연결하며 Terraform 배포 Role이나 EC2 Role에는 연결하지 않는다. 설치용 정책은 해당 호스트에서 root 명령 실행을 허용하므로 설치·agent 설정 후 해제한다. 상태 조회 두 API는 자원 제한을 지원하지 않아 서울/계정의 조회 권한이며, 원격 명령 실행 대상은 해당 EC2 한 대로 한정된다. 실제 정책 연결·SSM Online·Jenkins 설치는 다음 단계다.
 
 비용은 이미 발생하고 있다. **12월 4일 05:46 KST 실험 중단, 13:46 KST까지 정리 완료** 시한은 처음 적용 시각 기준으로 유지한다. 자동 종료나 8만원 강제 상한은 없다.
 

@@ -6,12 +6,9 @@ kubernetes_version = "1.35"
 eks_public_access_cidrs = ["203.0.113.10/32"]
 eks_admin_principal_arn = "arn:aws:iam::123456789012:role/OrderPageTerraformOperator"
 
-# 의도적으로 유효하지 않은 예시: describe-addon-versions로 확인 후 채워야 plan이 통과한다.
-eks_addon_versions = {
-  vpc-cni    = "REPLACE_WITH_COMPATIBLE_VERSION"
-  coredns    = "REPLACE_WITH_COMPATIBLE_VERSION"
-  kube-proxy = "REPLACE_WITH_COMPATIBLE_VERSION"
-}
+# 단기 실습은 EKS 기본 self-managed DNS/CNI/proxy를 유지한다.
+# 이미 관리형 add-on이 있는 환경에서는 빈 맵 변경이 삭제를 계획하므로 별도 검토해야 한다.
+eks_addon_versions = {}
 
 # 서울 RDS API에서 확인한 10.11.x patch로 교체한다.
 rds_engine_version = "REPLACE_WITH_SUPPORTED_10.11_PATCH"

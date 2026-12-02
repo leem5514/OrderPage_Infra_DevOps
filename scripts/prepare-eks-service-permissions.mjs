@@ -13,19 +13,6 @@ export function validateEksVersion(version) {
 const stmt = (Sid, Effect, Action, Resource, Condition) => ({Sid, Effect, Action, Resource, ...(Condition ? {Condition} : {})});
 const denyOutside = (Sid, Action, NotResource) => ({Sid, Effect: 'Deny', Action, NotResource});
 
-// 원인 확정 전 별도로 연결·해제할 수 있는 진단 후보. 기본 정책은 바꾸지 않는다.
-// 실제 403 재시도에 효과가 없으면 이 정책을 제거하고 다른 원인을 조사한다.
-export function renderEksAddonCreateRecovery(accountId) {
-  validateAccount(accountId);
-  return {Version:'2012-10-17', Statement:[stmt('CreateAddonInProjectCluster', 'Allow', ['eks:CreateAddon'],
-    `arn:aws:eks:ap-northeast-2:${accountId}:cluster/orderpage-dev`, {
-      StringEquals:{'aws:RequestedRegion':'ap-northeast-2','aws:PrincipalAccount':accountId},
-      // 태그가 IAM context에 있으면 기존 값만 허용한다. context 누락만 분리해 시험한다.
-      // Terraform의 known-project-tags 검사는 실제 요청 태그를 계속 필수로 요구한다.
-      StringEqualsIfExists:Object.fromEntries(Object.entries(eksTags).map(([k,v])=>['aws:RequestTag/'+k,v]))
-    })]};
-}
-
 // AWS 권한을 연결하지 않는 검토본. IAM 위임 정책과 함께 평가해야 한다.
 export function renderEksServicePermissions(accountId, version) {
   validateAccount(accountId); validateEksVersion(version);

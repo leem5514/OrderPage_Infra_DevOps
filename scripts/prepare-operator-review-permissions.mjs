@@ -35,3 +35,17 @@ export function renderJenkinsTunnelPermissions(accountId,instanceId) {
     {Sid:'TerminateOwnJenkinsSession',Effect:'Allow',Action:'ssm:TerminateSession',Resource:`arn:aws:ssm:${region}:${accountId}:session/*`,Condition:{StringEquals:{...condition.StringEquals,'ssm:resourceTag/aws:ssmmessages:target-id':instanceId,'ssm:resourceTag/aws:ssmmessages:session-id':'${aws:userid}'}}}
   ]};
 }
+
+// Jenkins 설치 동안만 운영자에게 연결한다. SendCommand는 해당 호스트에서 root 실행이 가능하다.
+// 임의 EC2/SSM 문서·IAM 권한은 허용하지 않는다. 설치 완료 후 이 정책만 해제한다.
+export function renderJenkinsSetupPermissions(accountId,instanceId) {
+  validateAccount(accountId);
+  if(typeof instanceId!=='string'||!/^i-[a-f0-9]{17}(?![\s\S])/.test(instanceId))throw Error('검증한 Jenkins instance ID가 필요합니다.');
+  const region='ap-northeast-2',scope={'aws:PrincipalAccount':accountId,'aws:RequestedRegion':region};
+  return {Version:'2012-10-17',Statement:[
+    {Sid:'SetupOneTaggedJenkinsHost',Effect:'Allow',Action:'ssm:SendCommand',Resource:`arn:aws:ec2:${region}:${accountId}:instance/${instanceId}`,Condition:{StringEquals:{...scope,'ssm:resourceTag/Project':'orderpage','ssm:resourceTag/Environment':'dev','ssm:resourceTag/Name':'orderpage-dev-jenkins'}}},
+    {Sid:'ShellDocumentOnly',Effect:'Allow',Action:'ssm:SendCommand',Resource:`arn:aws:ssm:${region}::document/AWS-RunShellScript`,Condition:{StringEquals:scope}},
+    // 이 조회 API는 resource-level 제한을 지원하지 않으므로 서울/계정 범위로 제한한다.
+    {Sid:'ReadSetupStatus',Effect:'Allow',Action:['ssm:GetCommandInvocation','ssm:DescribeInstanceInformation'],Resource:'*',Condition:{StringEquals:scope}}
+  ]};
+}

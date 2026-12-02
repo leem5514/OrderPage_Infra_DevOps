@@ -1,6 +1,6 @@
 {
   "date": "2026-12-02",
-  "status": "infrastructure-partially-applied-three-managed-addons-access-denied",
+  "status": "self-managed-eks-baseline-no-drift-awaiting-jenkins-access",
   "budgetSns": {
     "date": "2026-12-02",
     "topicExists": true,
@@ -58,10 +58,11 @@
     "iamAndDelegationPassed": 37
   },
   "limitations": [
-    "Managed add-on creation remains blocked by unresolved CreateAddon HTTP 403.",
-    "Subscription confirmation and alarm creation are not delivery tests.",
-    "Provisioned resources incur charges; no automatic shutdown.",
-    "Application and CI/CD/Prometheus/Grafana deployment remain incomplete."
+    "Managed add-on transition was deferred by user decision, not fixed.",
+    "Self-managed system workloads require operator version/health management.",
+    "Jenkins setup/access policies are prepared but not yet attached.",
+    "Application, CI/CD and Prometheus/Grafana runtime validation remain pending.",
+    "Cloud resources are charging; no automatic shutdown."
   ],
   "prefixReadPolicyValidationFindings": 0,
   "eksLiveChecks": {
@@ -301,6 +302,64 @@
     "originalBundleUnchanged": true,
     "testsPassed": 25,
     "rollback": "Detach only OrderPageEksAddonCreateRecovery if ineffective; original bundle unchanged",
-    "planTagsRemainRequired": true
+    "planTagsRemainRequired": true,
+    "attempted": true,
+    "policyMatchedBeforeRetry": true,
+    "attachedNow": false,
+    "detachmentVerified": true,
+    "retrySucceeded": false,
+    "retryHttp": 403,
+    "failedAddons": 3,
+    "candidateSourceRemoved": true,
+    "currentAttachedDeployPolicies": 17,
+    "addonManagerCanManageAll": true,
+    "systemPodsRunning": 6
+  },
+  "selfManagedBaseline": {
+    "userApproved": true,
+    "managedAddonErrorResolved": false,
+    "plan": {
+      "unchanged": 72,
+      "create": 0,
+      "update": 0,
+      "delete": 0,
+      "checksPassed": 99
+    },
+    "additionalApply": false,
+    "live": {
+      "systemPods": 6,
+      "allRunning": true,
+      "allContainersReady": true,
+      "images": [
+        "amazon-k8s-cni:v1.22.4-eksbuild.14",
+        "aws-network-policy-agent:v1.4.0-eksbuild.4",
+        "coredns:v1.13.2-eksbuild.75",
+        "kube-proxy:v1.35.3-eksbuild.69"
+      ]
+    },
+    "mockTestsPassed": 7,
+    "nodeTestsPassed": 26
+  },
+  "jenkinsAccess": {
+    "hostRunning": true,
+    "private": true,
+    "imdsv2": true,
+    "ssmRead": {
+      "permitted": false,
+      "error": "ssm describe-instance-information: AccessDeniedException"
+    },
+    "policies": [
+      {
+        "name": "OrderPageJenkinsSetupAccess",
+        "characters": 916,
+        "findings": []
+      },
+      {
+        "name": "OrderPageJenkinsTunnelAccess",
+        "characters": 1401,
+        "findings": []
+      }
+    ],
+    "applied": false
   }
 }

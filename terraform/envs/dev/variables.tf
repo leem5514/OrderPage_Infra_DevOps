@@ -43,8 +43,10 @@ variable "eks_admin_principal_arn" {
 }
 
 variable "eks_addon_versions" {
-  description = "서울/EKS 버전 호환 확인 후 고정할 vpc-cni, coredns, kube-proxy 버전."
+  description = "기본값 {}는 self-managed 유지. 관리형 전환 시 호환 확인한 vpc-cni, coredns, kube-proxy 버전 지정."
   type        = map(string)
+  default     = {}
+  nullable    = false
 }
 
 variable "rds_engine_version" {
