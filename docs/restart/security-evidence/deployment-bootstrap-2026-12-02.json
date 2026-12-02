@@ -1,6 +1,6 @@
 {
   "date": "2026-12-02",
-  "status": "oidc-bound-full-plan-reviewed-not-applied",
+  "status": "full-apply-partial-awaiting-authorization-diagnostics",
   "budgetSns": {
     "date": "2026-12-02",
     "topicExists": true,
@@ -60,7 +60,8 @@
   "limitations": [
     "Subscription confirmation is not a cost-threshold delivery test.",
     "EKS control plane, NAT and public IPv4 charges are ongoing.",
-    "Full infrastructure and workload deployment remain incomplete."
+    "Full infrastructure and workload deployment remain incomplete.",
+    "Detailed EKS/Redis denial analysis requires temporary read-only diagnostic permissions."
   ],
   "prefixReadPolicyValidationFindings": 0,
   "eksLiveChecks": {
@@ -105,7 +106,7 @@
     ]
   },
   "fullPlanReview": {
-    "applied": false,
+    "applied": true,
     "counts": {
       "create": 52,
       "no-op": 23
@@ -133,6 +134,34 @@
       "Full infrastructure apply",
       "Product bucket policy verification after ARN resolves",
       "Actual services, credentials injection and alarm delivery"
+    ]
+  },
+  "fullApply": {
+    "completed": false,
+    "managedStateInstances": 61,
+    "taintedTypes": [
+      "aws_db_parameter_group"
+    ],
+    "failures": [
+      "EKS CreateNodegroup launch template authorization",
+      "ElastiCache CreateReplicationGroup authorization",
+      "RDS ModifyDBParameterGroup unsupported slow_query_log"
+    ],
+    "mqCreated": true,
+    "jenkinsRunning": true,
+    "jenkinsPublicIp": false,
+    "jenkinsImdsv2Required": true,
+    "workersCreated": false,
+    "redisCreated": false,
+    "rdsInstanceCreated": false
+  },
+  "rdsParameterFix": {
+    "applied": false,
+    "testsPassed": 11,
+    "terraformValidatePassed": true,
+    "newNames": [
+      "log_slow_query",
+      "log_slow_query_time"
     ]
   }
 }

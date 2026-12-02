@@ -18,7 +18,7 @@ export function reviewDataServicePlan(plan,rdsVersion) {
   check('mariadb-encrypted-fixed-storage',db.storage_encrypted===true&&db.storage_type==='gp3'&&db.allocated_storage===20&&db.max_allocated_storage===0);
   check('mariadb-backup-and-insights',db.backup_retention_period===1&&db.performance_insights_enabled===false);
   check('mariadb-lab-cleanup',db.deletion_protection===false&&db.skip_final_snapshot===true&&db.delete_automated_backups===true);
-  const expected={require_secure_transport:'1',slow_query_log:'1',long_query_time:'1',log_output:'FILE'};
+  const expected={require_secure_transport:'1',log_slow_query:'1',log_slow_query_time:'1',log_output:'FILE'};
   check('mariadb-tls-and-log-parameters',pg.name==='orderpage-dev-mariadb-parameter-group'&&pg.family==='mariadb10.11'&&pg.parameter?.length===4&&Object.entries(expected).every(([name,value])=>pg.parameter.filter(p=>p.name===name&&p.value===value).length===1));
   check('mariadb-subnet-and-parameter-names',value('aws_db_subnet_group').name==='orderpage-dev-mariadb-subnet-group'&&db.db_subnet_group_name==='orderpage-dev-mariadb-subnet-group'&&db.parameter_group_name==='orderpage-dev-mariadb-parameter-group');
   check('mariadb-logs',JSON.stringify([...(db.enabled_cloudwatch_logs_exports||[])].sort())==='["error","slowquery"]');

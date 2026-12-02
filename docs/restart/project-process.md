@@ -2,6 +2,16 @@
 
 > **문서 용도:** 프로젝트의 현재 위치와 다음 순서를 한곳에서 확인합니다. 과거 단계별 문서를 전부 읽을 필요는 없습니다. 기준일: 2026-12-02 KST. [문서 지도](README.md)
 
+## 전체 인프라 적용 결과 — 부분 완료, 권한 진단 대기
+
+검토한 생성 52개·유지 23개 plan을 실제 적용했으나 3개 오류로 중단됐다. state에는 총 61개 managed 자원이 있으며 RDS Parameter Group 1개가 tainted다. Amazon MQ는 생성 완료, Jenkins EC2는 running·공인 IP 없음·IMDSv2 필수를 확인했다. OIDC, 운영자 access entry, ECR, 상품 이미지 S3 및 관련 Role도 생성됐다. 워커·Redis·RDS 인스턴스와 앱은 아직 없다. ACM은 인증서 자원 생성과 DNS 검증 완료를 구분해야 한다.
+
+실패는 EKS CreateNodegroup의 Launch Template 실행 권한 거부, Redis CreateReplicationGroup 허용 조건 불충족, RDS slow_query_log 파라미터 미지원이다. EKS·Redis의 상세 거부 원인은 아직 확정하지 않았으며, 임시 진단 정책(sts:DecodeAuthorizationMessage 및 서울 cloudtrail:LookupEvents) 연결을 요청했다. 읽기 전용 진단 정책은 AWS ValidatePolicy findings 0건이다. 인코딩된 오류와 이벤트 원문은 Git에 올리지 않는다.
+
+RDS는 실제 mariadb10.11 파라미터 목록을 조회해 log_slow_query·log_slow_query_time으로 수정했고, 이전 이름을 거부하는 회귀 테스트를 추가했다. 테스트 11개와 Terraform validate가 통과했다. 이 수정은 아직 AWS에 적용하지 않았다. 다음 복구 plan에서 이미 생성된 자원을 재생성하지 않도록 실제 상태와 tainted 원인을 먼저 확인한다. [MariaDB 공식 파라미터 변경 설명](https://mariadb.com/docs/server/server-management/server-monitoring-logs/slow-query-log/slow-query-log-overview).
+
+EKS·NAT·IPv4 외 Jenkins EC2·EBS·Amazon MQ도 생성돼 비용이 발생한다. 정리 완료 시한은 12월 4일 13:46 KST로 유지한다.
+
 ## 2026-12-02 실제 적용 — 비용 알림·최초 EKS 생성 완료
 
 AWS 임시 로그인과 배포 Role을 재확인했다. 통합 정책 13개는 기존 검토본과 일치하고, 운영 IP 제한도 일치했다. Kubernetes 1.35의 서울 표준 지원 상태를 실제 조회했다.
@@ -15,7 +25,7 @@ OIDC 정책 반영을 실제 AWS에서 확인했다. 배포 Role에는 통합 �
 
 최신 전체 plan은 생성 52개·기존 유지 23개·수정/삭제 0개이며 보안·사양 검토 97개가 통과했다. 워커 m6i.large 2대, Jenkins m6i.large 1대, RDS db.t4g.micro, Redis cache.t4g.micro, MQ mq.m7g.medium으로 기존 예산안과 같다. 11월 27일 가격 근거와 48시간·NAT 5GB·로그 1GB·평균 1 LCU 가정은 $40.64다. 최신 가격 재조회나 청구액 보장이 아니며 세금·환율·제외 비용은 비용 문서를 따른다.
 
-이 전체 plan은 아직 apply하지 않았다. SNS 정책은 기존 적용 정책과 변경 없음이며, S3 공개 상품 이미지 정책은 ARN이 생성 후 확정되어 plan 원문이 unknown이다. 소스의 HTTPS GetObject 공개·HTTP 거부·백엔드 업로드 전용 Role 구조를 검토했으며 실제 생성 후 정책 대조가 남는다. plan/시뮬레이션 성공만으로 모든 생성 API 권한이나 서비스 기동을 보장하지 않는다. 다음은 이 52개 자원 적용 후 실제 연결·기동 검증이다.
+아래 검토 시점에는 전체 plan 적용 전이었다. 최신 적용 결과는 위 절을 따른다. SNS 정책은 기존 적용 정책과 변경 없음이며, S3 공개 상품 이미지 정책은 ARN이 생성 후 확정되어 plan 원문이 unknown이다. 소스의 HTTPS GetObject 공개·HTTP 거부·백엔드 업로드 전용 Role 구조를 검토했으며 실제 생성 후 정책 대조가 남는다. plan/시뮬레이션 성공만으로 모든 생성 API 권한이나 서비스 기동을 보장하지 않는다. 다음은 이 52개 자원 적용 후 실제 연결·기동 검증이다.
 
 [실제 적용 근거](security-evidence/deployment-bootstrap-2026-12-02.json). SNS mock 검사 5개, IAM·정책 통합 회귀 검사 22개가 통과했다. 이 실패는 plan/모의 검사 통과가 실제 provider API 호출 성공을 보장하지 않음을 보여 준다.
 

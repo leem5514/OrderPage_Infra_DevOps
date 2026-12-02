@@ -80,7 +80,7 @@ test('정책의 Action·Resource·Condition은 공식 서비스 참조와 맞아
 
 function fixture(){
   const db={identifier:'orderpage-dev-mariadb',engine:'mariadb',engine_version:version,db_name:'ordersystem',instance_class:'db.t4g.micro',multi_az:false,publicly_accessible:false,port:3306,storage_encrypted:true,storage_type:'gp3',allocated_storage:20,max_allocated_storage:0,backup_retention_period:1,performance_insights_enabled:false,deletion_protection:false,skip_final_snapshot:true,delete_automated_backups:true,db_subnet_group_name:'orderpage-dev-mariadb-subnet-group',parameter_group_name:'orderpage-dev-mariadb-parameter-group',enabled_cloudwatch_logs_exports:['error','slowquery'],auto_minor_version_upgrade:true,password:'x'.repeat(48)};
-  const pg={name:'orderpage-dev-mariadb-parameter-group',family:'mariadb10.11',parameter:Object.entries({require_secure_transport:'1',slow_query_log:'1',long_query_time:'1',log_output:'FILE'}).map(([name,value])=>({name,value}))};
+  const pg={name:'orderpage-dev-mariadb-parameter-group',family:'mariadb10.11',parameter:Object.entries({require_secure_transport:'1',log_slow_query:'1',log_slow_query_time:'1',log_output:'FILE'}).map(([name,value])=>({name,value}))};
   const cache={replication_group_id:'orderpage-dev-redis',engine:'redis',engine_version:'7.1',node_type:'cache.t4g.micro',port:6379,num_cache_clusters:1,cluster_mode:'disabled',automatic_failover_enabled:false,multi_az_enabled:false,at_rest_encryption_enabled:'true',transit_encryption_enabled:true,transit_encryption_mode:'required',auth_token_update_strategy:'SET',subnet_group_name:'orderpage-dev-redis-subnet-group',parameter_group_name:'default.redis7',snapshot_retention_limit:1,auto_minor_version_upgrade:'true',auth_token:'x'.repeat(48),log_delivery_configuration:['engine-log','slow-log'].map(type=>({log_type:type,log_format:'json',destination_type:'cloudwatch-logs',destination:'/aws/elasticache/orderpage-dev-redis/'+type}))};
   const mq={broker_name:'orderpage-dev-rabbitmq',engine_type:'RabbitMQ',engine_version:'4.2',host_instance_type:'mq.m7g.medium',deployment_mode:'SINGLE_INSTANCE',publicly_accessible:false,encryption_options:[{use_aws_owned_key:true}],logs:[{general:true}],auto_minor_version_upgrade:true,user:[{username:'orderadmin',password:'x'.repeat(48)}]};
   return {resource_changes:Object.entries({aws_db_instance:db,aws_db_parameter_group:pg,aws_db_subnet_group:{name:'orderpage-dev-mariadb-subnet-group'},aws_elasticache_replication_group:cache,aws_elasticache_subnet_group:{name:'orderpage-dev-redis-subnet-group'},aws_mq_broker:mq}).map(([type,v])=>({type,mode:'managed',address:'module.test.'+type+'.this',change:{actions:['create'],after:{...v,tags_all:{...dataTags}},after_sensitive:{password:true,auth_token:true,user:[{password:true}]}}}))};
@@ -93,6 +93,14 @@ test('큰 자원·공개 접근·무인증·클러스터 모드·삭제 및 미�
   const p=fixture();p.resource_changes[0].change.actions=['delete'];assert.equal(reviewDataServicePlan(p,version).passed,false);
   const insecure=fixture();insecure.resource_changes.find(r=>r.type==='aws_db_parameter_group').change.after.parameter[0].value='0';assert.equal(reviewDataServicePlan(insecure,version).passed,false);
   const unmarked=fixture();unmarked.resource_changes[0].change.after_sensitive.password=false;assert.equal(reviewDataServicePlan(unmarked,version).passed,false);
+});
+test('RDS MariaDB 10.11에서 거부된 이전 slow query 파라미터 이름을 검출한다',()=>{
+  for(const [current,legacy] of [['log_slow_query','slow_query_log'],['log_slow_query_time','long_query_time']]){
+    const p=fixture();
+    const parameters=p.resource_changes.find(r=>r.type==='aws_db_parameter_group').change.after.parameter;
+    parameters.find(x=>x.name===current).name=legacy;
+    assert.equal(reviewDataServicePlan(p,version).passed,false,legacy);
+  }
 });
 test('부분 요청 연산자는 누락·대소문자·잘못된 숫자와 무거운 값을 구분한다',()=>{
   assert.equal(run('elasticache:ModifyReplicationGroup',redis,{'elasticache:CacheNodeType':'CACHE.T4G.MICRO'}),'allowed');

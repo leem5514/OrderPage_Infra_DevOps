@@ -6,7 +6,7 @@
 
 > **현재: Budget/SNS 적용·구독 승인 완료, 인프라 부분 생성 · 2026-12-02 기준**
 >
-> 비용 알림 구성과 최초 EKS 생성이 완료됐습니다. EKS 1.35 ACTIVE와 접근 제한·로그 설정을 실제 확인했습니다. EKS·NAT·공인 IPv4는 과금 중이며 워커·앱은 아직 없습니다. [진행 상태](docs/restart/project-process.md)에서 최신 전체 plan 검토 결과와 정리 시한을 확인하세요.
+> 전체 인프라 apply는 일부 완료됐지만 EKS 워커·Redis 권한 오류와 RDS 파라미터 오류로 중단됐습니다. MQ·Jenkins EC2 등 생성된 자원은 과금 중입니다. RDS 코드 수정은 검증했고 권한 상세 진단을 준비했습니다. [현재 상태와 복구 순서](docs/restart/project-process.md)를 확인하세요.
 >
 > **[문서 지도](docs/restart/README.md) · [현재 진행 상태](docs/restart/project-process.md) · [비용 예측](docs/restart/costs.md) · [통합 점검표](docs/restart/checks.md)**
 
@@ -139,7 +139,7 @@ VPC는 2개 AZ를 사용하지만 NAT는 1개이고, RDS·Redis·MQ는 단일 �
 | 앱·기반·CI/CD·관측 코드 | main 반영 완료 | 코드 및 로컬 검사 완료. 실제 AWS/Jenkins/Vercel 연동과는 구분 |
 | 보안·비용 재검토 | 로컬 검사·권한 연결 완료 | 공개 배포 전 실제 계정·이미지·접근 경로 확인 필요 |
 | 계정 연결·상태 저장소 | IAM/Role 인증 및 S3 bootstrap 적용 완료 | 버킷 1개와 설정 6개 생성, AWS 조회 검증, 후속 plan 변경 없음 |
-| 서비스 인프라·최초 배포 | EKS 제어 영역 생성 완료 | Budget/SNS·VPC·NAT·S3 Endpoint·EKS ACTIVE. OIDC 권한 연결·전체 plan 검토 완료. 52개 자원 apply와 앱 배포는 남음 |
+| 서비스 인프라·최초 배포 | EKS 제어 영역 생성 완료 | Budget/SNS·VPC·NAT·S3 Endpoint·EKS ACTIVE. 전체 apply 부분 완료. 워커·Redis 권한 진단 및 RDS 파라미터 복구·앱 배포는 남음 |
 | 관측 연결·비교 실험 | 미실행 | SNS 수신 확인, Prometheus Targets, 기준값 확보 후 E01~E05 실행 |
 | 결과·비용·종료 확인 | 미실행 | 원본과 비교표 보관, 비용 조회, 잔여 자원 확인 |
 
