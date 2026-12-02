@@ -4,10 +4,21 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { validateSettings, verifyArtifact, prepareUpload, deploymentBody, staticConfiguration, deploy, gitEnvironment } from '../vercel-deploy.mjs';
+import { validateSettings, runtimeSettings, verifyArtifact, prepareUpload, deploymentBody, staticConfiguration, deploy, gitEnvironment } from '../vercel-deploy.mjs';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 fs.mkdirSync(path.join(root,'.local'),{recursive:true});
 const settings={deploymentEnabled:true,apiOrigin:'https://api-devops.auctionbid.shop',frontendOrigin:'https://devops.auctionbid.shop',vercelProjectId:'prj_MockOnly',vercelOrgId:'team_MockOnly'};
+test('운영 배포는 명시적 선택과 런타임 ID 두 개를 요구하고 공개 설정은 변경하지 않음',()=>{
+  const publicSettings={...settings,deploymentEnabled:false,vercelProjectId:null,vercelOrgId:null};
+  const environment={VERCEL_DEPLOY_ENABLED:'true',VERCEL_PROJECT_ID:'prj_MockOnly',VERCEL_ORG_ID:'team_MockOnly'};
+  assert.deepEqual(runtimeSettings(publicSettings,environment),settings);
+  assert.equal(publicSettings.vercelProjectId,null);
+  for(const key of Object.keys(environment)) {
+    const missing={...environment};delete missing[key];
+    assert.throws(()=>runtimeSettings(publicSettings,missing));
+  }
+  assert.throws(()=>runtimeSettings(publicSettings,{...environment,VERCEL_ORG_ID:'invalid'}));
+});
 const html='<html><script src="/js/app.123.js"></script></html>';
 const js='const api="'+settings.apiOrigin+'";';
 const hash=data=>createHash('sha256').update(data).digest('hex');
