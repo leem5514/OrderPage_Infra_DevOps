@@ -2,27 +2,27 @@
 
 > **문서 용도:** 앱·비밀정보·IAM·Terraform 점검을 한곳에서 읽습니다. 기준일: 2026-12-02, 11월 27일 준비 검사와 12월 2일 실제 적용 결과를 구분합니다. 아래 숫자는 기록 당시 검사 결과이며 이번 문서 정리에서 앱 전체를 다시 검사했다는 뜻이 아닙니다. [문서 지도](README.md)
 
-## 권한 진단 결과와 복구 준비
+## 현재 배포 상태 — 데이터 서비스 복구, 관리형 애드온 대기
 
-임시 진단 권한으로 EKS 거부 메시지를 해독했다. 거부 대상은 배포 Role의 ec2:RunInstances이며, instance/*에 대한 Allow가 없었다. 기존 Jenkins 전용 권한에는 Jenkins 이름/profile 조건이 있어 EKS 사전 검사에 사용할 수 없다. 실제 Launch Template·private subnet 두 개·cluster SG와 m6i.large·IMDSv2·암호화 gp3 20GiB로 제한한 별도 복구 정책을 준비했다. 실제 실패 context에 후보 정책을 추가한 AWS IAM 시뮬레이션은 allowed이며 누락 context는 없다. 실제 생성 성공이나 모든 보조 자원 권한까지 증명하는 것은 아니다.
+12월 2일 복구 정책 연결을 AWS에서 확인하고 두 차례 복구 apply를 진행했다. **EKS node group ACTIVE, 워커 2대 Ready, Redis와 RDS available**까지 확인했다. CloudWatch 경보 7개와 대시보드도 생성됐다. 앱·Jenkins 파이프라인·Argo CD·Prometheus/Grafana 배포와 실제 알림 전달 시험은 아직 완료하지 않았다.
 
-Redis CloudTrail 오류에는 requestParameters가 없어 단일 실패 조건을 확정할 수 없었다. 공식 provider 5.100.0은 MultiAZ=false를 GetOk로 걸러 요청에서 생략한다. 복구 정책은 이 키만 BoolIfExists=false로 처리하며 true는 거부한다. TLS·Auth·저장 암호화·micro·엔진·백업 조건은 유지한다. 실제 재시도로 원인을 추가 확인해야 한다.
+| 실제 문제 | 수정 및 확인 결과 |
+|---|---|
+| EKS의 RunInstances 허용 부족 | 실제 Launch Template·private subnet·cluster SG·m6i.large·IMDSv2·암호화 20GiB로 제한한 복구 정책 연결 확인 |
+| Launch Template에서 SG 생략 | 두 번째 거부 메시지는 VPC default SG를 가리켰다. 정책 범위를 확대하지 않고 template에 기존 EKS cluster SG를 명시했고 노드가 기동됐다 |
+| Redis 생성 권한 거부 | provider가 생략하는 MultiAZ=false를 BoolIfExists로 처리한 뒤 생성 성공. 최초 실패의 단일 조건은 CloudTrail만으로 확정하지 않았다. 실제 TLS·인증·저장 암호화 활성, cache.t4g.micro, MultiAZ disabled 확인 |
+| MariaDB 파라미터 이름·암호 길이 | mariadb10.11의 log_slow_query/log_slow_query_time 사용. RDS MariaDB API 최대 41자에 맞춰 DB 암호만 40자로 수정하고 검증 범위 32–41자로 제한. 다른 서비스 비밀값은 유지 |
+| RDS 생성 확인 | db.t4g.micro, 20GiB, 비공개, 저장 암호화, TLS 강제, error/slowquery 로그 활성 확인 |
 
-정책은 scripts/prepare-deployment-recovery-permissions.mjs로 생성하며 실제 식별자가 들어간 결과는 .local/deployment-recovery-20261202/OrderPageDeploymentRecovery.json에만 저장했다. AWS ValidatePolicy findings 0건, 관련 회귀 검사 16개 통과다. 관리자가 새 정책을 orderpage-terraform-deploy Role에 연결하는 단계가 남아 있다. 진단 정책은 재시도 확인 후 제거한다.
+관리형 coredns·vpc-cni·kube-proxy의 CreateAddon은 HTTP 403으로 실패했다. 요청 태그는 정상이며 현재 정책의 CreateAddon/TagResource 시뮬레이션은 allowed다. Kubernetes의 eks:addon-cluster-admin 바인딩도 존재한다. AWS 응답과 CloudTrail에 상세 거부 사유가 없어 원인을 확정하지 않았으며, 추측으로 관리자 권한이나 전체 EKS 권한을 추가하지 않았다. 기본 self-managed 네트워크와 DNS Pod는 동작하지만 관리형 애드온 전환 완료를 뜻하지 않는다.
 
-RDS Parameter Group의 실제 이름·family·프로젝트 태그를 확인한 뒤 tainted만 해제했다. 최신 복구 plan은 생성 14개·유지 60개·Parameter Group 수정 1개·삭제/교체 0개이며 98개 검토 항목을 통과했다. 아직 적용하지 않았다. RabbitMQ는 AWS가 user 정보를 반환하지 않아 no-op의 빈 user만 예외로 검토한다. 신규 생성/수정 시 비밀값 검사는 유지하며 실제 로그인 검증은 별도로 남긴다.
+적용 후 최신 전체 plan은 **기존 72개 유지·애드온 3개 생성·수정/삭제/교체 0개**, 설정 검토 99개 통과다. 이 plan은 아직 적용하지 않았다. 워커/DB 설정 관련 회귀 검사 28개와 Terraform validate도 통과했다. 계획 파일·실제 IAM JSON·암호·원본 로그는 로컬 제외 경로에만 보관한다. 임시 OrderPageDeploymentDiagnostics 정책은 남은 진단을 마친 뒤 제거할 항목이다.
 
-근거: [EKS Launch Template 실행 권한](https://docs.aws.amazon.com/eks/latest/userguide/launch-templates.html), [사용 중인 provider의 Redis 요청 생성](https://github.com/hashicorp/terraform-provider-aws/blob/v5.100.0/internal/service/elasticache/replication_group.go), [RabbitMQ 사용자 조회 제한](https://github.com/hashicorp/terraform-provider-aws/blob/v5.100.0/website/docs/r/mq_broker.html.markdown).
+비용은 이미 발생하고 있다. **12월 4일 05:46 KST 실험 중단, 13:46 KST까지 정리 완료** 시한은 처음 적용 시각 기준으로 유지한다. 자동 종료나 8만원 강제 상한은 없다.
 
-## 전체 인프라 적용 결과 — 부분 완료, 권한 진단 대기
+근거: [AWS Launch Template 보안 그룹 규칙](https://docs.aws.amazon.com/eks/latest/userguide/launch-templates.html), [RDS 생성 API 암호 길이](https://docs.aws.amazon.com/AmazonRDS/latest/APIReference/API_CreateDBInstance.html), [실제 적용 근거](security-evidence/deployment-bootstrap-2026-12-02.json).
 
-검토한 생성 52개·유지 23개 plan을 실제 적용했으나 3개 오류로 중단됐다. state에는 총 61개 managed 자원이 있으며 RDS Parameter Group 1개가 tainted다. Amazon MQ는 생성 완료, Jenkins EC2는 running·공인 IP 없음·IMDSv2 필수를 확인했다. OIDC, 운영자 access entry, ECR, 상품 이미지 S3 및 관련 Role도 생성됐다. 워커·Redis·RDS 인스턴스와 앱은 아직 없다. ACM은 인증서 자원 생성과 DNS 검증 완료를 구분해야 한다.
-
-실패는 EKS CreateNodegroup의 Launch Template 실행 권한 거부, Redis CreateReplicationGroup 허용 조건 불충족, RDS slow_query_log 파라미터 미지원이다. EKS·Redis의 상세 거부 원인은 아직 확정하지 않았으며, 임시 진단 정책(sts:DecodeAuthorizationMessage 및 서울 cloudtrail:LookupEvents) 연결을 요청했다. 읽기 전용 진단 정책은 AWS ValidatePolicy findings 0건이다. 인코딩된 오류와 이벤트 원문은 Git에 올리지 않는다.
-
-RDS는 실제 mariadb10.11 파라미터 목록을 조회해 log_slow_query·log_slow_query_time으로 수정했고, 이전 이름을 거부하는 회귀 테스트를 추가했다. 테스트 11개와 Terraform validate가 통과했다. 이 수정은 아직 AWS에 적용하지 않았다. 다음 복구 plan에서 이미 생성된 자원을 재생성하지 않도록 실제 상태와 tainted 원인을 먼저 확인한다. [MariaDB 공식 파라미터 변경 설명](https://mariadb.com/docs/server/server-management/server-monitoring-logs/slow-query-log/slow-query-log-overview).
-
-EKS·NAT·IPv4 외 Jenkins EC2·EBS·Amazon MQ도 생성돼 비용이 발생한다. 정리 완료 시한은 12월 4일 13:46 KST로 유지한다.
+아래 최초 적용·plan 기록은 당시 상태이며, 현재 상태는 이 절을 우선한다.
 
 ## 2026-12-02 실제 적용 — 비용 알림·최초 EKS 생성 완료
 

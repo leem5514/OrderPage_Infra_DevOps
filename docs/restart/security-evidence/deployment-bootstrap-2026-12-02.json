@@ -1,6 +1,6 @@
 {
   "date": "2026-12-02",
-  "status": "recovery-plan-reviewed-awaiting-bound-recovery-policy",
+  "status": "infrastructure-partially-applied-three-managed-addons-access-denied",
   "budgetSns": {
     "date": "2026-12-02",
     "topicExists": true,
@@ -58,10 +58,10 @@
     "iamAndDelegationPassed": 37
   },
   "limitations": [
-    "Subscription confirmation is not a cost-threshold delivery test.",
-    "EKS control plane, NAT and public IPv4 charges are ongoing.",
-    "Full infrastructure and workload deployment remain incomplete.",
-    "Detailed EKS/Redis denial analysis requires temporary read-only diagnostic permissions."
+    "Managed add-on creation remains blocked by unresolved CreateAddon HTTP 403.",
+    "Subscription confirmation and alarm creation are not delivery tests.",
+    "Provisioned resources incur charges; no automatic shutdown.",
+    "Application and CI/CD/Prometheus/Grafana deployment remain incomplete."
   ],
   "prefixReadPolicyValidationFindings": 0,
   "eksLiveChecks": {
@@ -156,7 +156,7 @@
     "rdsInstanceCreated": false
   },
   "rdsParameterFix": {
-    "applied": false,
+    "applied": true,
     "testsPassed": 11,
     "terraformValidatePassed": true,
     "newNames": [
@@ -180,6 +180,77 @@
     },
     "planChecksPassed": 98,
     "testsPassed": 16,
+    "diagnosticPolicyRemovalPending": true
+  },
+  "observationNote": "Earlier attempts and plans are historical snapshots. currentRecovery is the latest result.",
+  "currentRecovery": {
+    "policyAttachedAndMatched": true,
+    "attachedDeployPolicies": 17,
+    "completed": false,
+    "latestPlan": {
+      "create": 3,
+      "unchanged": 72,
+      "update": 0,
+      "delete": 0,
+      "checksPassed": 99,
+      "applied": false
+    },
+    "testsPassed": 28,
+    "terraformValidatePassed": true,
+    "live": {
+      "observedAt": "2026-12-02T06:30:21.102Z",
+      "rds": {
+        "status": "available",
+        "type": "db.t4g.micro",
+        "private": true,
+        "encrypted": true,
+        "multiAz": false,
+        "storage": 20,
+        "logs": [
+          "error",
+          "slowquery"
+        ],
+        "parameters": {
+          "log_output": "FILE",
+          "log_slow_query": "1",
+          "log_slow_query_time": "1",
+          "require_secure_transport": "1"
+        }
+      },
+      "nodes": {
+        "status": "ACTIVE",
+        "types": [
+          "m6i.large"
+        ],
+        "scaling": {
+          "minSize": 2,
+          "maxSize": 2,
+          "desiredSize": 2
+        },
+        "issues": []
+      },
+      "redis": {
+        "status": "available",
+        "type": "cache.t4g.micro",
+        "tls": true,
+        "auth": true,
+        "encrypted": true,
+        "multiAz": "disabled"
+      }
+    },
+    "nodesReady": 2,
+    "cloudwatchAlarmsCreated": 7,
+    "cloudwatchDashboardCreated": true,
+    "addons": {
+      "created": 0,
+      "failed": 3,
+      "api": "CreateAddon",
+      "http": 403,
+      "requestTagsCorrect": true,
+      "createAndTagSimulation": "allowed",
+      "addonManagerBindingPresent": true,
+      "causeConfirmed": false
+    },
     "diagnosticPolicyRemovalPending": true
   }
 }

@@ -36,7 +36,7 @@ export function reviewDataServicePlan(plan,rdsVersion) {
   // 비밀의 값은 반환하지 않는다. 민감 표기와 값의 존재만 검사하며 강도/회전 검증을 대신하지 않는다.
   const sensitive=t=>ofType(t)[0]?.change?.after_sensitive||{};
   const present=v=>typeof v==='string'&&v.length>=32;
-  check('database-and-redis-secrets-marked-sensitive',present(db.password)&&sensitive('aws_db_instance').password===true&&present(cache.auth_token)&&sensitive('aws_elasticache_replication_group').auth_token===true);
+  check('database-and-redis-secrets-marked-sensitive',present(db.password)&&db.password.length<=41&&sensitive('aws_db_instance').password===true&&present(cache.auth_token)&&sensitive('aws_elasticache_replication_group').auth_token===true);
   // RabbitMQ는 사용자 관리 API가 없어 refresh 후 user가 비어 있을 수 있다.
   // 신규 생성/변경에는 기존 비밀 검증을 유지하고 no-op만 따로 판정한다.
   const brokerNoOp=JSON.stringify(ofType('aws_mq_broker')[0]?.change?.actions)==='["no-op"]';

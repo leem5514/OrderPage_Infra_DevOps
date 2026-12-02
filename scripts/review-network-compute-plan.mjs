@@ -34,6 +34,8 @@ export function reviewNetworkComputePlan(plan, ami) {
     return rules?.length === 1 && rules[0].protocol === 'tcp' && rules[0].from_port === port && rules[0].to_port === port && empty(rules[0].cidr_blocks) && empty(rules[0].ipv6_cidr_blocks) && empty(rules[0].prefix_list_ids) && rules[0].self === false;
   }));
   const j = value('aws_instance'), lt = value('aws_launch_template');
+  const clusterSg=plan.resource_changes.find(r=>r.type==='aws_eks_cluster')?.change?.after?.vpc_config?.[0]?.cluster_security_group_id;
+  check('node-template-uses-existing-cluster-sg',typeof clusterSg==='string'&&JSON.stringify(lt.vpc_security_group_ids)===JSON.stringify([clusterSg]));
   check('jenkins-size-and-public-ip', j.instance_type === 'm6i.large' && j.associate_public_ip_address === false && j.tags_all?.Name === 'orderpage-dev-jenkins');
   check('jenkins-profile', j.iam_instance_profile === 'orderpage-dev-jenkins');
   const amiUnknown = ofType('aws_instance')[0]?.change?.after_unknown?.ami === true;

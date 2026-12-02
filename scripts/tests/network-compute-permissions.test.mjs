@@ -139,6 +139,8 @@ function planFixture() {
   const disk=size=>({volume_type:'gp3',volume_size:size,encrypted:true,delete_on_termination:true});
   set('aws_instance',{ami,instance_type:'m6i.large',associate_public_ip_address:false,iam_instance_profile:'orderpage-dev-jenkins',metadata_options:structuredClone(metadata),root_block_device:[disk(30)],tags_all:{...networkTags,Name:'orderpage-dev-jenkins'}});
   set('aws_launch_template',{name_prefix:'orderpage-dev-node-',metadata_options:structuredClone(metadata),block_device_mappings:[{device_name:'/dev/xvda',ebs:[{...disk(20),encrypted:'true',delete_on_termination:'true'}]}],iam_instance_profile:[],network_interfaces:[],instance_market_options:[],instance_requirements:[]});
+  set('aws_launch_template',{vpc_security_group_ids:['sg-cluster-example']});
+  resources.push({mode:'managed',address:'module.eks.aws_eks_cluster.this',type:'aws_eks_cluster',change:{actions:['no-op'],after:{vpc_config:[{cluster_security_group_id:'sg-cluster-example'}]}}});
   return {resource_changes:resources};
 }
 test('plan은 21개 구성의 알려진 설정과 미확정 AMI를 구분한다', () => {
@@ -146,6 +148,12 @@ test('plan은 21개 구성의 알려진 설정과 미확정 AMI를 구분한다'
   const j=p.resource_changes.find(r=>r.type==='aws_instance');delete j.change.after.ami;j.change.after_unknown.ami=true;
   const result=reviewNetworkComputePlan(p,ami);assert.equal(result.passed,true);assert.equal(result.readyForApply,false);assert.match(result.unresolved[0],/AMI/);
   j.change.after_unknown.ami=false;assert.equal(reviewNetworkComputePlan(p,ami).passed,false);
+});
+test('워커 template의 SG 생략과 다른 SG를 거부한다',()=>{
+  for(const groups of [undefined,[],['sg-default-example']]){
+    const p=planFixture();p.resource_changes.find(r=>r.type==='aws_launch_template').change.after.vpc_security_group_ids=groups;
+    assert.equal(reviewNetworkComputePlan(p,ami).passed,false);
+  }
 });
 test('plan 변형에서 추가 NAT·공개 DB·큰 디스크·IMDSv1·삭제를 검출한다', () => {
   const changes=[p=>p.resource_changes.push(structuredClone(p.resource_changes.find(r=>r.type==='aws_nat_gateway'))),
