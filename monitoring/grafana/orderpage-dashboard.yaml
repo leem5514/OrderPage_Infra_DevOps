@@ -58,6 +58,22 @@ data:
           "fieldConfig": {"defaults": {"unit": "short"}},
           "targets": [{"refId": "A", "datasource": {"type": "prometheus", "uid": "prometheus"},
             "expr": "kube_deployment_status_replicas_available{namespace=\"orderpage\",deployment=\"orderpage-backend\"}"}]
+        },
+        {
+          "id": 7, "title": "API 5xx percentage (traffic >= 1 RPS)", "type": "timeseries",
+          "description": "Five-minute server error ratio. No data is shown below 1 request/s to avoid misleading idle percentages.",
+          "gridPos": {"x": 0, "y": 24, "w": 12, "h": 8},
+          "fieldConfig": {"defaults": {"unit": "percent", "decimals": 2}},
+          "targets": [{"refId": "A", "datasource": {"type": "prometheus", "uid": "prometheus"},
+            "expr": "100 * (sum(rate(http_server_requests_seconds_count{application=\"ordersystem\",status=~\"5..\",uri!~\"/actuator.*\"}[5m])) or vector(0)) / clamp_min(sum(rate(http_server_requests_seconds_count{application=\"ordersystem\",uri!~\"/actuator.*\"}[5m])), 0.001) and on() (sum(rate(http_server_requests_seconds_count{application=\"ordersystem\",uri!~\"/actuator.*\"}[5m])) > 1)"}]
+        },
+        {
+          "id": 8, "title": "Failed backend Pods (image pull / crash loop)", "type": "timeseries",
+          "description": "Failed new Pods can coexist with two available old Pods during a rollout.",
+          "gridPos": {"x": 12, "y": 24, "w": 12, "h": 8},
+          "fieldConfig": {"defaults": {"unit": "short", "min": 0}},
+          "targets": [{"refId": "A", "datasource": {"type": "prometheus", "uid": "prometheus"},
+            "expr": "sum(kube_pod_container_status_waiting_reason{namespace=\"orderpage\",pod=~\"orderpage-backend-.*\",reason=~\"ImagePullBackOff|ErrImagePull|CrashLoopBackOff\"}) or vector(0)"}]
         }
       ]
     }
