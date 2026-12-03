@@ -50,7 +50,10 @@ test('백엔드 수집 대상과 Dashboard 경로가 공개 Ingress 차단과 �
   assert.equal(ingress.spec.rules[0].http.paths[0].path,'/actuator');
   assert.ok(ingress.metadata.annotations['alb.ingress.kubernetes.io/actions.deny-actuator'].includes('404'));
   const dashboard=JSON.parse(read('monitoring/grafana/orderpage-dashboard.yaml').data['orderpage-observability.json']);
-  assert.equal(dashboard.panels.length,6);assert.ok(dashboard.panels.some(p=>p.targets[0].expr.includes('histogram_quantile(0.95')));
+  assert.equal(dashboard.panels.length,8);assert.ok(dashboard.panels.some(p=>p.targets[0].expr.includes('histogram_quantile(0.95')));
+  assert.equal(new Set(dashboard.panels.map(p=>p.id)).size,8);
+  assert.ok(dashboard.panels.some(p=>p.id===7&&p.targets[0].expr.includes('> 1')));
+  assert.ok(dashboard.panels.some(p=>p.id===8&&p.targets[0].expr.includes('ImagePullBackOff')));
   assert.ok(dashboard.panels.every(p=>p.targets[0].datasource.uid==='prometheus'));
 });
 test('측정 창과 localhost 고정, 빈 지표와 실패를 구분',async()=>{
