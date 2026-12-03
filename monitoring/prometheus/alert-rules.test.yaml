@@ -1,0 +1,49 @@
+rule_files: [/tests/rules.yaml]
+evaluation_interval: 30s
+tests:
+  - name: short Pod failure does not page
+    interval: 30s
+    input_series:
+      - series: 'kube_pod_container_status_waiting_reason{namespace="orderpage",container="orderpage-backend",pod="short",reason="ImagePullBackOff"}'
+        values: '1 1 0 0 0 0 0'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: OrderpageBackendPodFailure
+        exp_alerts: []
+  - name: sustained Pod failure fires
+    interval: 30s
+    input_series:
+      - series: 'kube_pod_container_status_waiting_reason{namespace="orderpage",container="orderpage-backend",pod="sustained",reason="ImagePullBackOff"}'
+        values: '1+0x6'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: OrderpageBackendPodFailure
+        exp_alerts:
+          - exp_labels: {environment: dev, service: orderpage-backend, severity: warning, namespace: orderpage, container: orderpage-backend, pod: sustained, reason: ImagePullBackOff}
+            exp_annotations:
+              summary: 백엔드 Pod가 2분 이상 시작하지 못했습니다.
+              description: Pod Events와 이전 컨테이너 로그를 확인하세요. 이미지 digest와 Secret 참조를 점검하세요.
+  - name: low traffic error does not page
+    interval: 30s
+    input_series:
+      - series: 'http_server_requests_seconds_count{application="ordersystem",status="500",uri="/"}'
+        values: '0+1x20'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: OrderpageBackendHighErrorRate
+        exp_alerts: []
+  - name: sustained high error rate fires
+    interval: 30s
+    input_series:
+      - series: 'http_server_requests_seconds_count{application="ordersystem",status="500",uri="/product/list"}'
+        values: '0+6x20'
+      - series: 'http_server_requests_seconds_count{application="ordersystem",status="200",uri="/product/list"}'
+        values: '0+54x20'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: OrderpageBackendHighErrorRate
+        exp_alerts:
+          - exp_labels: {environment: dev, service: orderpage-backend, severity: warning}
+            exp_annotations:
+              summary: 요청량 1 RPS 이상에서 5xx 비율이 5%를 2분 이상 초과했습니다.
+              description: Grafana API 5xx·지연 패널과 같은 시각의 백엔드 예외 로그를 대조하세요. 이 임계치는 실습 시작값입니다.

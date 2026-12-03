@@ -3,7 +3,7 @@
 defaultRules:
   create: false # 기본 수백 경보와 Alertmanager 중복 알림을 만들지 않는다.
 alertmanager:
-  enabled: false # 기본 장애 이메일은 CloudWatch -> SNS가 담당한다.
+  enabled: false # chart 내장 인스턴스 대신 alertmanager.yaml의 별도 내부 실험 인스턴스를 사용한다.
 kubeControllerManager:
   enabled: false # EKS 관리형 control plane endpoint는 직접 scrape 불가.
 kubeScheduler:
@@ -26,7 +26,7 @@ prometheusOperator:
   tls:
     enabled: false # admission webhook 비활성 시 생성되지 않는 TLS Secret mount도 끈다.
   admissionWebhooks:
-    enabled: false # 이번 실습은 자체 PrometheusRule을 설치하지 않는다.
+    enabled: false # 자체 규칙은 promtool과 server dry-run으로 검증한다.
   resources:
     requests: {cpu: 100m, memory: 128Mi}
     limits: {memory: 384Mi}
@@ -36,6 +36,11 @@ prometheus:
   ingress:
     enabled: false
   prometheusSpec:
+    alertingEndpoints:
+      - name: orderpage-alertmanager
+        namespace: observability
+        port: http
+        apiVersion: v2
     replicas: 1
     scrapeInterval: 30s
     evaluationInterval: 30s

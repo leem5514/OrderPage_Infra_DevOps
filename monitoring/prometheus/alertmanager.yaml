@@ -1,0 +1,104 @@
+# 내부 실험 수신기: 이메일 전달 완료를 의미하지 않는다. 종료 전에 수신 기록을 export한다.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: orderpage-alert-routing
+  namespace: observability
+data:
+  alertmanager.yml: |
+    global:
+      resolve_timeout: 1m
+    route:
+      receiver: evidence
+      group_by: [environment, service, severity]
+      group_wait: 30s
+      group_interval: 1m
+      repeat_interval: 15m
+    inhibit_rules:
+      - source_matchers: ['alertname="OrderpageBackendUnavailable"', 'severity="critical"']
+        target_matchers: ['severity="warning"']
+        equal: [environment, service]
+    receivers:
+      - name: evidence
+        webhook_configs:
+          - url: http://127.0.0.1:9098/alerts
+            send_resolved: true
+  receiver.js: |
+    const http = require('node:http');
+    const events = [];
+    http.createServer((req, res) => {
+      if (req.method === 'GET' && req.url === '/events') {
+        res.setHeader('Content-Type', 'application/json');
+        return res.end(JSON.stringify(events));
+      }
+      if (req.method !== 'POST' || req.url !== '/alerts') { res.writeHead(404); return res.end(); }
+      let body = ''; let size = 0;
+      req.on('data', chunk => { size += chunk.length; if (size > 65536) req.destroy(); else body += chunk; });
+      req.on('end', () => {
+        try {
+          const data = JSON.parse(body);
+          const event = {at: new Date().toISOString(), status: data.status, groupLabels: data.groupLabels,
+            alerts: data.alerts.map(a => ({status: a.status, labels: Object.fromEntries(
+              ['alertname','environment','service','severity','pod','experiment'].filter(k => a.labels[k]).map(k => [k,a.labels[k]]))}))};
+          events.push(event); if (events.length > 500) events.shift();
+          console.log(JSON.stringify(event)); res.writeHead(200); res.end('ok');
+        } catch { res.writeHead(400); res.end('invalid payload'); }
+      });
+    }).listen(9098, '0.0.0.0');
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orderpage-alertmanager
+  namespace: observability
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: orderpage-alertmanager}
+  template:
+    metadata:
+      labels: {app: orderpage-alertmanager}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, runAsUser: 65534, fsGroup: 65534}
+      containers:
+        - name: alertmanager
+          image: quay.io/prometheus/alertmanager:v0.35.1@sha256:03d4e362b9948eee910802ddac55f9175b320862a2de1fdef5206c3213875a09
+          args: ['--config.file=/etc/alertmanager/alertmanager.yml', '--storage.path=/data', '--cluster.listen-address=']
+          ports: [{name: http, containerPort: 9093}]
+          readinessProbe:
+            httpGet: {path: /-/ready, port: http}
+          resources:
+            requests: {cpu: 20m, memory: 64Mi}
+            limits: {memory: 192Mi}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          volumeMounts:
+            - {name: config, mountPath: /etc/alertmanager, readOnly: true}
+            - {name: data, mountPath: /data}
+        - name: evidence
+          image: node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a
+          command: [node, /config/receiver.js]
+          ports: [{name: evidence, containerPort: 9098}]
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 96Mi}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          volumeMounts:
+            - {name: config, mountPath: /config, readOnly: true}
+      volumes:
+        - name: config
+          configMap: {name: orderpage-alert-routing}
+        - name: data
+          emptyDir: {sizeLimit: 100Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: orderpage-alertmanager
+  namespace: observability
+spec:
+  type: ClusterIP
+  selector: {app: orderpage-alertmanager}
+  ports:
+    - {name: http, port: 9093, targetPort: http}
+    - {name: evidence, port: 9098, targetPort: evidence}
