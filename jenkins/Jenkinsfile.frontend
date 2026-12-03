@@ -26,6 +26,16 @@ pipeline {
                 }
             }
         }
+        stage('의존성 취약점 검사') {
+            steps {
+                sh 'bash scripts/ci-frontend-audit.sh'
+            }
+            post {
+                always {
+                    archiveArtifacts artifacts: '.local/frontend-audit-production.json,.local/frontend-audit-all.json,.local/frontend-audit-summary.json', allowEmptyArchive: true, fingerprint: true
+                }
+            }
+        }
         stage('테스트 · 정적 빌드') {
             steps {
                 sh 'bash scripts/ci-frontend.sh'
