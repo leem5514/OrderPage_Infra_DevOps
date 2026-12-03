@@ -1,0 +1,31 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: orderpage-backend-alerts
+  namespace: observability
+  labels: {release: orderpage-observe}
+spec:
+  groups:
+    - name: orderpage.backend
+      rules:
+        - alert: OrderpageBackendUnavailable
+          expr: kube_deployment_status_replicas_available{namespace="orderpage",deployment="orderpage-backend"} == 0
+          for: 30s
+          labels: {environment: dev, service: orderpage-backend, severity: critical}
+          annotations:
+            summary: 백엔드 가용 Pod가 없습니다.
+            description: Deployment와 Pod 이벤트를 확인하고 Argo CD 배포 이력과 대조하세요.
+        - alert: OrderpageBackendPodFailure
+          expr: kube_pod_container_status_waiting_reason{namespace="orderpage",container="orderpage-backend",reason=~"ImagePullBackOff|ErrImagePull|CrashLoopBackOff"} == 1
+          for: 2m
+          labels: {environment: dev, service: orderpage-backend, severity: warning}
+          annotations:
+            summary: 백엔드 Pod가 2분 이상 시작하지 못했습니다.
+            description: Pod Events와 이전 컨테이너 로그를 확인하세요. 이미지 digest와 Secret 참조를 점검하세요.
+        - alert: OrderpageBackendHighErrorRate
+          expr: (sum(rate(http_server_requests_seconds_count{application="ordersystem",status=~"5..",uri!~"/actuator.*"}[5m])) / sum(rate(http_server_requests_seconds_count{application="ordersystem",uri!~"/actuator.*"}[5m])) > 0.05) and (sum(rate(http_server_requests_seconds_count{application="ordersystem",uri!~"/actuator.*"}[5m])) >= 1)
+          for: 2m
+          labels: {environment: dev, service: orderpage-backend, severity: warning}
+          annotations:
+            summary: 요청량 1 RPS 이상에서 5xx 비율이 5%를 2분 이상 초과했습니다.
+            description: Grafana API 5xx·지연 패널과 같은 시각의 백엔드 예외 로그를 대조하세요. 이 임계치는 실습 시작값입니다.
