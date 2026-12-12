@@ -1,45 +1,29 @@
-# OrderPage 아키텍처 안내
+# 주문 요청과 배포 경로
 
-2026-11-15 코드 기준의 **목표 구조**다. AWS 리소스 생성과 실제 배포는 아직 수행하지 않았다. 프로젝트 목표와 선택 근거는 [README](../README.md), 실행 순서는 [진행서](restart/project-process.md)를 따른다.
+[문서 목록](../README.md) · [구축 기록](history.md) · [실험 결과](results.md)
 
-## 서비스 요청
+## 요청이 처리되는 경로
 
-![서비스 요청 구조](orderpage-devops-architecture.png)
+![네트워크 구성](orderpage-devops-architecture.png)
 
-[SVG 원본](orderpage-devops-architecture.svg)
+Vercel에서 Vue 정적 파일을 내려받은 브라우저가 HTTPS로 ALB에 직접 요청했다. AWS Load Balancer Controller가 Ingress와 Service 설정을 읽고 대상 그룹에 Pod IP를 등록했다. ALB는 8080 포트로 요청을 보냈다. 애플리케이션이 요청을 받기 전에 발생한 오류까지 추적하려고 ALB와 Spring의 5xx를 따로 수집했다.
 
-브라우저는 Vercel에서 정적 Vue 화면을 받고 서울 ALB에 API를 직접 요청한다. Vercel Functions나 서버 프록시를 경유하지 않는다. AWS Load Balancer Controller는 Ingress와 Service 선언을 읽고 ALB를 구성한다. 현재 IP 대상 설정에서는 실제 요청이 ALB에서 Pod IP:8080으로 전달된다. Service는 대상 발견과 내부 통신에 사용되며, 별도 NGINX Ingress 프록시를 구성하지 않았다.
+주문 데이터는 MariaDB에 저장했다. Redis와 RabbitMQ는 각각 ElastiCache와 Amazon MQ로 운영했다. 상품 이미지 업로드는 백엔드 서비스 계정에 IRSA로 권한을 부여했다. DB 연결에는 RDS CA를 적용했다.
 
-Deployment는 기본 2 Pod, RollingUpdate와 startup/readiness/liveness probe를 사용한다. ConfigMap은 비밀이 아닌 설정, Secret은 필수 인증값, ServiceAccount의 IRSA는 S3 업로드 권한을 연결한다. HPA는 실험 시에만 2~4 Pod로 활성화하며 Metrics Server가 필요하다. 관리형 데이터는 RDS MariaDB·ElastiCache Redis·Amazon MQ RabbitMQ를 사용한다.
+## 인프라와 접근 권한
 
-S3는 VPC 내부 서비스로 그리지 않았다. 상품 이미지 읽기는 브라우저에 공개하며 쓰기는 백엔드 IAM 역할에만 허용한다. Terraform state 저장소와 상품 이미지 버킷은 별개다.
+Terraform 상태를 보관하는 S3 버킷을 서비스 환경과 별도로 만들었다. 클러스터를 만든 뒤 확정되는 OIDC 발급자 정보를 신뢰 정책에 반영했다. 초기 구성 권한과 서비스 배포 권한을 분리하고, 워크로드 역할별로 허용할 작업을 제한했다.
 
-**그림의 범위:** 실선은 요청·데이터, 점선은 설정·제어 관계다. VPC는 2개 AZ의 public/private subnet을 사용하며 NAT는 1개다. EKS 영역은 private worker에 배치할 워크로드를 뜻한다. EKS 관리형 control plane, 상세 route table/SG, S3 Gateway endpoint와 state 저장소는 가독성을 위해 생략했다. 데이터 서비스 단일 구성은 고가용성을 보장하지 않는다.
+- [원격 상태](../terraform/bootstrap/remote-state/README.md)와 [서비스 구성](../terraform/envs/dev/README.md)
+- [위임 정책](../iam/deploy-delegation/README.md)과 [워크로드 권한 경계](../iam/workload-boundaries/README.md)
+- [단가 자료](restart/pricing-evidence/README.md)와 [배포 전 검사 자료](restart/security-evidence/README.md)
 
-## 배포와 관측
+## 빌드와 운영 반영
 
 ![배포와 관측 흐름](orderpage-delivery-observability.png)
 
-[SVG 원본](orderpage-delivery-observability.svg)
+Jenkins는 EC2 에이전트에서 이미지를 빌드해 ECR에 올렸다. 비공개 환경 저장소의 PR에서 이미지 digest를 검토한 뒤 병합했다. Argo CD는 수동으로 동기화했다. 이 방식으로 빌드 성공, 변경 승인, 실제 Pod 준비 시점을 구분할 수 있었다.
 
-Jenkins가 BE 테스트·Docker 빌드를 수행하고 ECR에 이미지를 저장한다. Jenkins가 해당 digest를 Infra PR에 기록하면 검토·병합 후 Argo CD가 선언을 동기화한다. 그림의 ECR → Infra PR 화살표는 digest 참조이며 ECR이 PR을 생성한다는 의미가 아니다. 이미지 자체는 EKS가 ECR에서 받는다. 최초 검증 전 Argo CD 자동 동기화는 비활성이다.
+프런트엔드는 Jenkins에서 검증한 정적 파일을 Vercel REST API로 배포했다. API 주소는 빌드 때 번들에 들어가므로 주소를 바꾸면 다시 빌드해야 한다.
 
-FE는 Jenkins에서 검증·정적 빌드한 결과를 Vercel CLI로 배포한다. Terraform은 AWS 기반 자원을 담당하며, 앱 배포나 Helm 초기 설치 전체를 대신하지 않는다. Jenkins는 private EC2에서 실행하고 관리 접근에는 SSM을 사용한다. Argo CD·Prometheus·Grafana는 EKS 내부에 설치하며 UI를 외부 Load Balancer로 공개하지 않는다.
-
-관측 화살표는 데이터가 활용되는 방향이다. Prometheus가 앱·Node 지표를 pull하고 Grafana가 이를 조회한다. CloudWatch Alarm → SNS 이메일은 별도의 AWS 운영 알림 경로다. JVM 등 상세 패널, 전체 앱 로그 중앙 수집과 분산 추적까지 완료한 것으로 해석하지 않는다.
-
-| 구체적인 설정 | 실행 문서 |
-|---|---|
-| ALB/ACM·Secret·상품 이미지 | [HTTPS와 최초 배포](restart/guides/https-app-deployment.md) |
-| EC2 Jenkins·ECR·Argo CD | [CI/CD 적용 절차](restart/guides/jenkins-argocd.md) |
-| FE 정적 배포 | [Vercel 적용 절차](restart/guides/frontend-vercel.md) |
-| AWS 경보·비용·SNS | [CloudWatch와 비용](restart/guides/cloudwatch-cost-monitoring.md) |
-| Kubernetes 지표·원본 보관 | [Prometheus와 Grafana](restart/guides/prometheus-grafana.md) |
-
-## 그림 관리와 아이콘
-
-PNG는 README에 표시하는 이미지이며, SVG는 확대·수정할 수 있는 원본이다. SVG는 아이콘을 내부에 포함해 외부 이미지 서버에 의존하지 않는다. 구조를 바꿀 때 SVG와 PNG를 함께 갱신한다.
-
-- Kubernetes: [Kubernetes community icons](https://github.com/kubernetes/community/tree/main/icons), 기존 저장소의 [아이콘 파일](assets/icons/kubernetes)을 사용했다. 해당 프로젝트의 Apache-2.0 / CC-BY-4.0 안내를 따른다.
-- GitHub·Jenkins·Docker·Argo CD·Vercel·Terraform·Prometheus·Grafana: [Devicon](https://github.com/devicons/devicon)의 original SVG, [MIT 라이선스 사본](assets/icons/devicon/LICENSE)을 함께 보관했다. 각 브랜드의 상표 권리는 해당 소유자에게 있다.
-- AWS 서비스 표시는 이 문서에서 작성한 단순화된 도형이다. 공식 AWS 아키텍처 아이콘으로 표기하지 않으며, 서비스 이름을 함께 명시했다.
+Prometheus로 두 Pod의 요청과 지연을 수집하고 Grafana에서 가용 복제본 수와 함께 확인했다. CloudWatch 경보는 SNS 이메일로, Alertmanager 그룹화 실험은 내부 웹훅으로 수신했다.

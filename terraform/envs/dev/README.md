@@ -1,8 +1,8 @@
 # Dev 기반 구성
 
-현재 root는 **VPC + ECR + EKS/OIDC + RDS/Redis/MQ + ACM/IRSA/상품 이미지 S3**를 연결한다. 아직 AWS에 적용하지 않았다.
+현재 root는 **VPC + ECR + EKS/OIDC + RDS/Redis/MQ + ACM/IRSA/상품 이미지 S3**를 연결한다.
 ALB는 이후 Controller가 Ingress를 보고 생성한다. 선택 모듈 Jenkins EC2(enable_jenkins=false 기본)도 연결했다.
-Jenkins/Argo CD 코드는 준비했으며 실제 설치는 미실행이다. CloudWatch/SNS는 enable_operations_monitoring=false 기본으로 연결했다. 수신 주소와 생성 목록을 검토한 가동 시 활성화한다. Budget은 금액 null 기본, Cost Anomaly는 주석만 있다. Prometheus/Grafana 설정도 준비했으나 EKS 설치 전이다. [실제 AWS plan 사전 점검](../../../docs/restart/guides/aws-plan-preflight.md)을 먼저 따른다.
+실험 환경에서 Jenkins, Argo CD와 Prometheus, Grafana를 운영했다. CloudWatch와 SNS를 연결해 API 경보를 확인했다.
 
 ## 자격증명 없이 검사
 
@@ -43,11 +43,4 @@ aws mq describe-broker-instance-options --region ap-northeast-2 --engine-type Ra
 예시의 IP/계정은 문서용이다. 기본 eks_addon_versions={}는 self-managed 구성을 유지한다. 관리형 전환을 선택할 때만 위 조회로 세 호환 버전을 모두 지정한다. 기존 관리형 자원이 있다면 빈 맵 변경 전 삭제 계획을 별도 검토한다. 복사만으로 배포가 준비되지 않는다.
 state/plan/tfvars에는 계정 정보와 민감 값이 포함될 수 있으므로 Git에 올리지 않는다.
 
-기존에 적용한 state에 이 코드를 바로 연결하지 않는다. 데이터 모듈 호출 제거와 NAT 주소 변경이 있으므로 기존 자원이 있다면 삭제/교체 계획을 먼저 검토해야 한다.
-[구조·정리 근거·검증 한계·다음 단계](../../../docs/restart/guides/terraform-foundation.md)
-
-[관리형 데이터 연결, 비밀번호/state, TLS 및 MQ 로그 후처리](../../../docs/restart/guides/managed-data-services.md)
-
-[HTTPS 인증서 DNS 검증·S3 공개 정책 사전 확인·배포 파일 생성](../../../docs/restart/guides/https-app-deployment.md)
-
-[CloudWatch/SNS 최초 활성화·ALB 2차 연결·Cost Explorer·실험 절차](../../../docs/restart/guides/cloudwatch-cost-monitoring.md)
+[적용 중 발생한 문제와 해결 과정](../../../docs/history.md)

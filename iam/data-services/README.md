@@ -1,6 +1,6 @@
 # 데이터 서비스 실행 권한 검토본
 
-**AWS에 아직 연결하지 않는다.** RDS MariaDB·ElastiCache Redis·Amazon MQ RabbitMQ의 현재 구성에 맞춘 검토 정책 4개다. 기존 읽기·IAM 위임·서비스 연결 Role·네트워크 정책 및 후속 로그 권한과 함께 검토해야 한다.
+RDS MariaDB·ElastiCache Redis·Amazon MQ RabbitMQ의 현재 구성에 맞춘 검토 정책 4개다. 기존 읽기·IAM 위임·서비스 연결 Role·네트워크 정책 및 후속 로그 권한과 함께 검토해야 한다.
 
 | 정책 | 역할 | 공백 제외 크기 |
 |---|---|---:|
@@ -20,4 +20,4 @@ node scripts/review-data-service-plan.mjs terraform/envs/dev/<검토-plan>.tfpla
 
 plan 검사기는 알려진 설정을 검사하고 고정된 항목명·참/거짓만 출력한다. 비밀번호·토큰은 결과에 복사하지 않지만, 입력 plan 자체는 민감 파일이므로 Git에 올리면 안 된다. 이 검사기는 직접 AWS 호출이나 지출을 차단하는 장치가 아니다.
 
-[구현 이유와 검증 한계](../../docs/restart/iam/data-service-permissions.md), [선택한 공식 참조](authorization-reference.json), [실제 plan 검사 결과](../../docs/restart/security-evidence/data-service-permissions-2026-11-27.json)를 함께 확인한다.
+[서비스 권한 참조](authorization-reference.json)

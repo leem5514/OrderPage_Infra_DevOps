@@ -1,6 +1,3 @@
-# Benchmark Results
+# 측정 자료
 
-이 디렉터리는 k6 Raw 결과가 생성되는 위치다.
-
-Raw JSON과 Kubernetes snapshot은 실행 환경 정보나 큰 시계열 데이터를 포함할 수 있어 Git에서 제외한다.
-실험 기준은 [새 진행서](../../docs/restart/project-process.md)의 8절을 따른다. 실제 측정 후 검토한 대표 수치와 증거 링크를 docs/restart 아래에 기록한다.
+[조건별 요청 수와 지연 시간](../../docs/results.md)을 기록했다. 요청 원문과 계정 정보가 포함될 수 있는 로그는 로컬에 보관했다.

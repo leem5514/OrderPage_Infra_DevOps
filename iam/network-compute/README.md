@@ -1,6 +1,6 @@
 # 네트워크·EC2 실행 권한 검토본
 
-**아직 AWS에 연결하지 않는다.** 기존 읽기·IAM 위임·EKS 정책과 합쳐 검토할 정책 4개다. 실제 계정과 검토한 Jenkins AMI는 로컬 입력으로만 사용한다. 생성 결과는 `.local/iam-network-compute-review`에 저장되며 Git에서 제외된다.
+기존 읽기·IAM 위임·EKS 정책과 합쳐 검토할 정책 4개다. 실제 계정과 검토한 Jenkins AMI는 로컬 입력으로만 사용한다. 생성 결과는 `.local/iam-network-compute-review`에 저장되며 Git에서 제외된다.
 
 저장소 루트에서 실행한다. 아래 값은 자리표시자이므로 실제 입력으로 바꿔야 한다. Access Key·Secret Key를 입력하는 명령이 아니다.
 
@@ -20,4 +20,4 @@ node scripts/review-network-compute-plan.mjs terraform/envs/dev/<검토-plan>.tf
 
 `manifest.json`의 `REVIEW_ONLY_DO_NOT_ATTACH`, `readyForApply: false`는 의도된 상태다. plan 검사 통과도 AWS 권한 검증이나 배포 승인이 아니다. 미확정 ID와 AMI는 결과의 `unresolved`에 남는다.
 
-[실행 과정과 제한 이유](../../docs/restart/iam/network-compute-permissions.md), [공식 권한표 대조 자료](authorization-reference.json), [검증 결과](../../docs/restart/security-evidence/network-compute-permissions-2026-11-27.json)를 함께 확인한다.
+[서비스 권한 참조](authorization-reference.json)
