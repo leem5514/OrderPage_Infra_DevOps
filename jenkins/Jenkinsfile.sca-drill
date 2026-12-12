@@ -1,0 +1,45 @@
+// Dedicated job only. Synthetic audit reports; no deployment or credentials.
+pipeline {
+    agent { label 'orderpage-ci' }
+    options {
+        timestamps()
+        disableConcurrentBuilds()
+        skipDefaultCheckout(true)
+        timeout(time: 5, unit: 'MINUTES')
+        buildDiscarder(logRotator(numToKeepStr: '12'))
+    }
+    parameters {
+        choice(name: 'SCENARIO', choices: ['clean', 'production-high', 'production-critical', 'audit-error'], description: 'Synthetic input for the real SCA evaluator. Only clean should succeed.')
+    }
+    stages {
+        stage('Prepare isolated fixture') {
+            steps {
+                deleteDir()
+                checkout scm
+                sh 'node scripts/prepare-sca-drill.mjs "$SCENARIO"'
+            }
+        }
+        stage('SCA gate') {
+            steps {
+                dir('.local/sca-drill') {
+                    sh 'node ../../scripts/evaluate-frontend-audit.mjs 0 1'
+                }
+            }
+        }
+        stage('Deployment sentinel - no real deployment') {
+            steps {
+                writeFile file: '.local/sca-drill/.local/deployment-sentinel.txt', text: 'Downstream stage executed. No deployment was performed.\n'
+            }
+        }
+    }
+    post {
+        always {
+            script {
+                def reached = fileExists('.local/sca-drill/.local/deployment-sentinel.txt')
+                echo "SCENARIO=${params.SCENARIO}; downstreamExecuted=${reached}; result=${currentBuild.currentResult}"
+                writeFile file: '.local/sca-drill/.local/jenkins-result.txt', text: "scenario=${params.SCENARIO}\ndownstreamExecuted=${reached}\nresult=${currentBuild.currentResult}\n"
+            }
+            archiveArtifacts artifacts: '.local/sca-drill/.local/*', allowEmptyArchive: true
+        }
+    }
+}
