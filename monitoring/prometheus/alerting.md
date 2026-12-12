@@ -2,7 +2,7 @@
 
 ## 범위
 
-CloudWatch → SNS 이메일은 AWS 리소스 경보를 담당한다. 이 구성은 Prometheus → Alertmanager → 내부 webhook 기록기로 Kubernetes/API 경보의 그룹핑·억제·복구 전달을 검증한다. **내부 수신 성공을 이메일이나 온콜 호출 성공으로 표현하지 않는다.** SNS 연결은 특정 Topic에만 Publish 가능한 전용 IAM Role을 준비한 뒤 별도 검증한다.
+CloudWatch → SNS 이메일은 AWS 리소스 경보를 담당한다. 이 구성은 Prometheus → Alertmanager → 내부 webhook 기록기로 Kubernetes/API 경보의 그룹핑·억제·복구 전달을 검증한다. Alertmanager의 외부 이메일과 온콜 연동은 검증 범위에서 제외했다.
 
 ## 정책
 
@@ -37,8 +37,6 @@ Alertmanager 설정은 `/bin/amtool check-config /etc/alertmanager/alertmanager.
 
 기록기는 최대 500건을 메모리에 보관하며 재시작하면 소실된다. `/events` 응답을 `.local`로 export한 후 재시작한다. Alertmanager 저장소도 emptyDir이므로 재시작 뒤 중복 억제 상태가 유지된다고 보장하지 않는다. 상시 운영 시 저장소·인증된 외부 수신기·수신기 장애 경보가 추가로 필요하다.
 
-## 캡처
-
-Alertmanager의 warning 그룹에 Pod 2개가 묶인 화면, critical과 inhibited warning 상태, 수신 기록의 firing/resolved 시각을 남긴다. Prometheus Alerts 화면에서 규칙별 지속 조건도 함께 캡처한다. 완료 후 합성 경보가 사라진 화면은 장애 발생 중 화면을 대신할 수 없다.
+[그룹화 소요 시간과 CloudWatch 알림 기록](../../docs/results.md)
 
 공식 동작 기준: https://prometheus.io/docs/alerting/latest/configuration/
