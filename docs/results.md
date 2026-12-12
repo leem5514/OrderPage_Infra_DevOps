@@ -40,6 +40,19 @@ HPA는 CPU 목표를 임시로 10%로 낮춰 확장 동작을 확인했다. 환�
 
 ALB가 직접 반환한 오류는 앱의 지표에서 누락될 수 있다. 서비스 경로 복구와 경보 해제 시각도 달라 각각 기록했다. 알림 그룹화와 억제는 내부 웹훅에서 확인했다.
 
+<details>
+<summary>ALB 장애 실험 · CloudWatch와 SNS 수신 기록</summary>
+
+테스트 경로에서 ALB 5xx가 증가하는 동안 정상 대상은 2개로 유지됐다.
+
+![테스트 경로에서 ALB 5xx가 증가하는 동안 정상 대상은 2개로 유지됐다.](screenshots/alb-errors.png)
+
+같은 구간의 RDS와 Redis 지표
+
+![같은 구간의 RDS와 Redis 지표](screenshots/alarm-resources.png)
+
+</details>
+
 ## 복구와 데이터 검증
 
 | 실험 | 관찰 | 해석 |
@@ -48,6 +61,19 @@ ALB가 직접 반환한 오류는 앱의 지표에서 누락될 수 있다. 서�
 | 추가 퇴거 요청 | 임시 PDB에서 장애 중 dry-run 거부, 복구 후 허용 | 정상 Pod를 실제로 퇴거시키지는 않았다. |
 | DB 연결이 실패하는 별도 배포 | 12회 관측 모두 준비 실패, 기존 서비스는 매번 Ready 2/2 | 기동 단계의 의존성 장애를 격리했다. |
 | MariaDB 특정 시점 복원 | 별도 인스턴스 생성 시각부터 TLS SQL 읽기까지 670.2초. 상품 1,002건과 표본 해시·재고 일치 | 앱 전환 시간과 RPO는 측정하지 않았다. |
+
+<details>
+<summary>JVM 종료 실험 · CloudWatch에서 확인한 영향</summary>
+
+ALB 5xx 7건과 정상 대상 수의 변화(2 → 1 → 2)
+
+![ALB 5xx 7건과 정상 대상 수의 변화(2 → 1 → 2)](screenshots/jvm-recovery.png)
+
+같은 구간의 RDS 여유 메모리와 Redis 사용률
+
+![같은 구간의 RDS 여유 메모리와 Redis 사용률](screenshots/jvm-resources.png)
+
+</details>
 
 ## 보안 검증
 
@@ -59,3 +85,29 @@ ALB가 직접 반환한 오류는 앱의 지표에서 누락될 수 있다. 서�
 | WAF | 특정 헤더가 있는 상품 목록 요청에 IP당 60초 30건 규칙을 적용했다. Count에서는 100건 모두 통과했고 Block 전환 직후 100건 중 3건, 안정화 후 100건 중 100건이 403이었다. 각 구간 정상 대조군은 20건 모두 성공했다. |
 | NetworkPolicy | 격리 환경의 동일 노드에서 CNI 설정 전에는 비허용 요청 20건도 성공했다. 집행 활성화 후 허용 요청 20건 성공, 비허용 20건 시간 초과를 확인했다. DNS 조회는 성공했다. |
 | Falco | 격리 Pod에서 터미널 셸 실행 3건 모두 탐지했다. 호출부터 로컬 이벤트 기록까지 중앙값은 2.431초였다. |
+
+<details>
+<summary>이미지 보안 업데이트 · 후보 검사와 후속 빌드</summary>
+
+병합 전 후보 이미지의 Trivy 재검사 결과 요약
+
+![병합 전 후보 이미지의 Trivy 재검사 결과 요약](screenshots/container-scan.png)
+
+업데이트 이후 Jenkins #14 빌드 성공과 테스트 69건
+
+![업데이트 이후 Jenkins #14 빌드 성공과 테스트 69건](screenshots/jenkins-build-14.png)
+
+</details>
+
+<details>
+<summary>네트워크 보안 · 실험 결과 요약 화면</summary>
+
+테스트 헤더가 있는 요청과 정상 대조군의 단계별 결과
+
+![테스트 헤더가 있는 요청과 정상 대조군의 단계별 결과](screenshots/waf.png)
+
+VPC CNI 정책 집행 전후의 허용 및 비허용 요청 결과
+
+![VPC CNI 정책 집행 전후의 허용 및 비허용 요청 결과](screenshots/network-policy.png)
+
+</details>
